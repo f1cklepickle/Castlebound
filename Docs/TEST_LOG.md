@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-11-28 - refactor/ai-movement-decision-ownership
+
+### Summary
+- Extract the existing controller movement-composition sequence into stateless EnemyMovementDecision.Compute with the original order, conditions, resets and outputs.
+- Retain targeting, status handling, facing, execution/submission, animation and lifecycle handling in EnemyController2D; existing components retain all state and tuning.
+- Preserve the exact research baseline in a separate archive/worktree; no navigation, avoidance, separation, recovery, timing, prefab or scene changes in this slice.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — normal CHASE, settled HOLD, explicit chase override, predictive chase, legacy bypass/facing output, unchanged target and no movement application.
+
+**PlayMode**
+- EnemyMovementDecisionPlayTests — clear-space navigation, missing/uninitialized navigation fallback, one coordinated application, forward displacement and target-facing handoff.
+
+### Notes
+- Unity tests and manual acceptance not run by agent; execution and behavioral equivalence remain pending user validation. No red/green pass claimed.
+- Existing assertions and research diagnostics remain unchanged. No commit or PR; known movement defects are part of the comparison baseline.
+
 ## 2026-10-01 - fix-first-contact-separation P1 overlap chains
 
 ### Summary
