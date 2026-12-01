@@ -104,6 +104,84 @@ public class EnemyMovementDecisionTests
         Assert.That(owner.Target, Is.SameAs(player));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PredictiveApplication_Eligible_ReplacesRadialAndClearsTangent(bool compatibilityApi)
+    {
+        owner.GetComponent<EnemySurroundEligibility>().AvoidanceGroup = PredictiveAvoidanceGroup.SmallMelee;
+        Vector2 radial = Vector2.down * 7f, tangent = Vector2.up * 2f;
+        ApplyPredictive(compatibilityApi, ref radial, ref tangent);
+        Assert.That(radial, Is.EqualTo(Vector2.right * 3f));
+        Assert.That(tangent, Is.EqualTo(Vector2.zero));
+        Assert.That(owner.Target, Is.SameAs(player));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PredictiveApplication_EligibilityLostAfterCheck_PreservesInputVectors(bool compatibilityApi)
+    {
+        owner.GetComponent<EnemySurroundEligibility>().AvoidanceGroup = PredictiveAvoidanceGroup.SmallMelee;
+        Assert.IsTrue(locomotion.CanUsePredictiveChase(owner, player));
+        locomotion.SetMovementState(EnemyController2D.State.HOLD);
+        Assert.IsFalse(locomotion.CanUsePredictiveChase(owner, player));
+        Vector2 radial = Vector2.down * 7f, tangent = Vector2.up * 2f;
+        ApplyPredictive(compatibilityApi, ref radial, ref tangent);
+        Assert.That(radial, Is.EqualTo(Vector2.down * 7f));
+        Assert.That(tangent, Is.EqualTo(Vector2.up * 2f));
+        Assert.That(locomotion.CurrentState, Is.EqualTo(EnemyController2D.State.HOLD));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PredictiveApplication_OnlyEligibleEntryClearsLegacyApproachAndTurn(bool compatibilityApi)
+    {
+        var blocker = Enemy("LegacyBlocker", Vector2.right);
+        Compute(2f, null, out _, out _, out var bypassing, out _);
+        Assert.IsTrue(bypassing);
+        Assert.IsTrue(locomotion.HasChaseApproachTarget);
+        Assert.IsTrue(locomotion.IsChaseApproachTurning);
+        Vector2 radial = Vector2.down, tangent = Vector2.up;
+        ApplyPredictive(compatibilityApi, ref radial, ref tangent);
+        Assert.That(radial, Is.EqualTo(Vector2.down));
+        Assert.That(tangent, Is.EqualTo(Vector2.up));
+        Assert.IsTrue(locomotion.HasChaseApproachTarget);
+        Assert.IsTrue(locomotion.IsChaseApproachTurning);
+
+        // Remove the threat without resetting the owner's retained bypass/turn state.
+        blocker.gameObject.SetActive(false);
+        owner.GetComponent<EnemySurroundEligibility>().AvoidanceGroup = PredictiveAvoidanceGroup.SmallMelee;
+        ApplyPredictive(compatibilityApi, ref radial, ref tangent);
+        Assert.IsFalse(locomotion.HasChaseApproachTarget);
+        Assert.IsFalse(locomotion.IsChaseApproachTurning);
+        Assert.That(radial, Is.EqualTo(Vector2.right * 3f));
+        Assert.That(tangent, Is.EqualTo(Vector2.zero));
+    }
+
+    [Test]
+    public void ExplicitChase_RechecksPredictiveEligibilityAfterBaseHold_AndReturnsTargetFacing()
+    {
+        owner.GetComponent<EnemySurroundEligibility>().AvoidanceGroup = PredictiveAvoidanceGroup.SmallMelee;
+        locomotion.RequestChase();
+        // The supplied near-target surface distance makes base movement enter HOLD.
+        // The explicit request must then restore CHASE before predictive path selection.
+        Compute(0.1f, null, out var radial, out var tangent, out var bypassing, out _);
+        Assert.That(locomotion.CurrentState, Is.EqualTo(EnemyController2D.State.CHASE));
+        Assert.IsTrue(locomotion.IsChaseRequested);
+        Assert.IsTrue(locomotion.CanUsePredictiveChase(owner, player));
+        Assert.IsFalse(bypassing, "Predictive fallback must retain selected-target facing.");
+        Assert.That(radial, Is.EqualTo(Vector2.right * 3f));
+        Assert.That(tangent, Is.EqualTo(Vector2.zero));
+        Assert.IsFalse(locomotion.HasChaseApproachTarget);
+    }
+
+    private void ApplyPredictive(bool compatibilityApi, ref Vector2 radial, ref Vector2 tangent)
+    {
+        if (compatibilityApi)
+            locomotion.ApplyPredictiveChase(owner, player, 3f, ref radial, ref tangent);
+        else
+            EnemyMovementDecision.ApplyPredictiveChase(owner, player, locomotion, 3f, ref radial, ref tangent);
+    }
+
     private void Compute(float surfaceDistance, EnemyNavigationChase navigation,
         out Vector2 radial, out Vector2 tangent, out bool bypassing, out Vector2 approachPoint, bool unequalGaps = false)
     {

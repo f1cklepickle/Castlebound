@@ -54,7 +54,7 @@ public static class EnemyMovementDecision
             out radial,
             out tangent);
 
-        if (!locomotion.CanUsePredictiveChase(owner, player) &&
+        if (!CanUsePredictiveChase(owner, player, locomotion) &&
             locomotion.CurrentState == EnemyController2D.State.CHASE &&
             !locomotion.IsChaseRequested &&
             owner.CurrentTargetType == EnemyTargetType.Player &&
@@ -106,9 +106,9 @@ public static class EnemyMovementDecision
         {
             // The adapter composes navigation and existing avoidance; combat state is already resolved above.
         }
-        else if (locomotion.CanUsePredictiveChase(owner, player))
+        else if (CanUsePredictiveChase(owner, player, locomotion))
         {
-            locomotion.ApplyPredictiveChase(owner, player, speed, ref radial, ref tangent);
+            ApplyPredictiveChase(owner, player, locomotion, speed, ref radial, ref tangent);
         }
         else
         {
@@ -118,5 +118,26 @@ public static class EnemyMovementDecision
                 approachSpreadBias, surfaceDistance, engagement.EngagementDistance, speed, dt,
                 ref radial, ref tangent, out approachPoint);
         }
+    }
+
+    public static bool CanUsePredictiveChase(
+        EnemyController2D owner, Transform player, EnemyLocomotion locomotion)
+    {
+        return EnemyPredictiveChase.IsEligible(owner, player, locomotion);
+    }
+
+    public static void ApplyPredictiveChase(
+        EnemyController2D owner, Transform player, EnemyLocomotion locomotion, float speed,
+        ref Vector2 radial, ref Vector2 tangent)
+    {
+        // Recheck here, as the previous locomotion API did; do not reuse an earlier tick result.
+        if (!CanUsePredictiveChase(owner, player, locomotion))
+        {
+            locomotion.ResetPredictiveChase();
+            return;
+        }
+        locomotion.ResetChaseApproachTarget();
+        radial = locomotion.ComputePredictiveChaseVelocity(owner, player, speed);
+        tangent = Vector2.zero;
     }
 }

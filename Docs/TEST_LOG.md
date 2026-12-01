@@ -72,6 +72,24 @@
 ### Notes
 - User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests.
 
+## 2026-11-30 - ai-movement-decision-ownership (Slice 2)
+
+### Summary
+- Centralize predictive fallback eligibility and application policy in EnemyMovementDecision, preserving all three logical eligibility evaluation points and existing reset/vector ordering.
+- Retain the existing locomotion-owned predictive solver and add internal velocity computation; public locomotion eligibility/application APIs delegate to the decision owner.
+- Implement from clean e9deb5c in an isolated detached worktree; exclude all uncommitted #305 research and leave navigation, bypass algorithms, state storage, execution and assets unchanged.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — direct/compatibility eligible velocity and tangent, lost eligibility preserving vectors, eligible-only legacy approach/turn reset, explicit chase after base HOLD and target-facing output.
+
+**PlayMode**
+- EnemyPredictiveChasePlayTests — direct/compatibility fallback matches the existing solver against a same-group threat and clears tangent; existing assertions retained.
+
+### Notes
+- Unity tests and manual validation not run by agent; user must validate behavioral equivalence. No red/green execution or passing-test claim.
+- No commit, staging or PR. Only the two approved production files, two existing test files and this entry changed.
+
 ## 2026-11-28 - refactor/ai-movement-decision-ownership
 
 ### Summary
