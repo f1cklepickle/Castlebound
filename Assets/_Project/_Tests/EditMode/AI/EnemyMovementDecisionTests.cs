@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using Castlebound.Gameplay.AI;
 using NUnit.Framework;
 using UnityEngine;
@@ -6,6 +7,10 @@ using UnityEngine;
 public class EnemyMovementDecisionTests
 {
     private readonly List<GameObject> objects = new List<GameObject>();
+    private readonly List<EnemyController2D> fixtureEnemies = new List<EnemyController2D>();
+    private static List<EnemyController2D> EnemyRegistry =>
+        (List<EnemyController2D>)typeof(EnemyController2D)
+            .GetField("All", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
     private EnemyController2D owner;
     private EnemyLocomotion locomotion;
     private EnemyEngagement engagement;
@@ -24,13 +29,19 @@ public class EnemyMovementDecisionTests
     [TearDown]
     public void TearDown()
     {
-        for (int i = objects.Count - 1; i >= 0; i--)
+        try
         {
-            if (objects[i].GetComponent<EnemyController2D>() != null)
-                objects[i].SendMessage("OnDisable", SendMessageOptions.DontRequireReceiver);
-            Object.DestroyImmediate(objects[i]);
+            // Remove only actors created by this fixture, even after partial setup.
+            var registry = EnemyRegistry;
+            foreach (var enemy in fixtureEnemies) registry.Remove(enemy);
         }
-        objects.Clear();
+        finally
+        {
+            fixtureEnemies.Clear();
+            for (int i = objects.Count - 1; i >= 0; i--)
+                if (objects[i] != null) Object.DestroyImmediate(objects[i]);
+            objects.Clear();
+        }
     }
 
     [Test]
@@ -115,16 +126,24 @@ public class EnemyMovementDecisionTests
         var body = go.AddComponent<Rigidbody2D>(); body.gravityScale = 0f; body.position = position;
         go.AddComponent<CircleCollider2D>().radius = 0.87684506f;
         go.AddComponent<Health>().ConfigureMaxHealth(10, true);
-        go.AddComponent<EnemySurroundEligibility>(); go.AddComponent<EnemyApproachSpread>();
+        go.AddComponent<EnemySurroundEligibility>();
+        var spread = go.AddComponent<EnemyApproachSpread>();
         var sensorObject = Create(name + "Sensor"); sensorObject.transform.SetParent(go.transform, false);
         sensorObject.AddComponent<CircleCollider2D>().radius = 0.2f;
         sensorObject.AddComponent<EnemySeparationCollider>();
         var controller = go.AddComponent<EnemyController2D>();
+        fixtureEnemies.Add(controller);
+        // Awake does not initialize this runtime-only reference in EditMode.
+        typeof(EnemyController2D).GetField("approachSpread", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(controller, spread);
+        Assert.That(controller.ApproachSeparationRadius, Is.EqualTo(spread.NeighborSeparationRadius));
+        Assert.That(controller.ApproachSeparationRadius, Is.GreaterThan(0f), "Fixture must enable legacy bypass range.");
         controller.Debug_SetupRefs(player); controller.Debug_SetBarrierTargeting(false);
         controller.Debug_SetTargetDecision(player, player, EnemyTargetType.Player);
-        // EditMode does not reliably dispatch ordinary MonoBehaviour lifecycle callbacks.
-        // Use the existing registration lifecycle rather than adding a production test API.
-        go.SendMessage("OnEnable", SendMessageOptions.DontRequireReceiver);
+        // Direct registry access follows the existing EditMode fixture pattern.
+        // Compute receives its stable bias explicitly, so no OnEnable initialization is needed.
+        var registry = EnemyRegistry;
+        if (!registry.Contains(controller)) registry.Add(controller);
         Physics2D.SyncTransforms();
         return controller;
     }

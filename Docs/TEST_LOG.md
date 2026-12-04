@@ -4,6 +4,74 @@
 
 ---
 
+## 2026-12-01 - codex/ai-consolidation-slice1-main (adaptive camera smoke test)
+
+### Summary
+- Replace the fixed runtime orthographic-size expectation with the installed UnityEngine.U2D Pixel Perfect Camera 5.1.0 projection rule for the active Screen dimensions.
+- Assert the existing 32 PPU, 960x540, upscale-render-texture and uncropped/unstretched configuration; account for integer zoom and even intermediate texture height above 1x.
+- Preserve scene-load, camera and player checks; authored camera/scene settings and pending AI fixture corrections are unchanged.
+
+### New or Updated Tests
+**EditMode**
+- N/A
+
+**PlayMode**
+- ScaleBaselineSmokePlayTests — validate adaptive pixel-perfect projection instead of requiring reference-size framing at every Game view resolution.
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests. Static expected sizes: 960x540 and 1920x1080 = 8.4375; 985x718 = 11.21875.
+
+## 2026-12-01 - codex/ai-consolidation-slice1-main (navigation test isolation)
+
+### Summary
+- Pair the unavailable-runtime test's manual Awake with managed OnDestroy cleanup on its own runtime before GameObject destruction, preserving the singleton's strict managed-null contract.
+- Retain all fallback-vector, guard, recovery and null assertions; do not clear unrelated singleton instances or change production navigation.
+- Add an uninitialized-then-missing runtime sequence to detect stale singleton wrappers across test cases.
+
+### New or Updated Tests
+**EditMode**
+- StaticNavigationRuntimeTests — test-owned singleton cleanup and sequential unavailable-runtime isolation.
+
+**PlayMode**
+- N/A
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests.
+
+## 2026-12-01 - codex/ai-consolidation-slice1-main (EditMode approach reference)
+
+### Summary
+- Fix the legacy-bypass fixture failure caused by an uninitialized controller approachSpread reference returning zero approach range in EditMode.
+- Assign the existing spread component through the established test-only reflection pattern and require a matching, positive approach radius before exercising movement.
+- Preserve existing scenarios, geometry, movement values, assertions and production code; retain the earlier owned-registry correction.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — initialize the runtime-cached approach reference and check fixture preconditions for legacy bypass.
+
+**PlayMode**
+- N/A
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests.
+
+## 2026-12-01 - codex/ai-consolidation-slice1-main (EditMode fixture correction)
+
+### Summary
+- Fix manual lifecycle SendMessage calls that produced native ShouldRunBehaviour assertions during EditMode setup and teardown.
+- Register fixture-owned controllers explicitly and remove only those entries; guarantee object cleanup after partial setup without invoking runtime lifecycle callbacks.
+- Preserve the five CHASE, HOLD, explicit-chase, predictive-chase and legacy-bypass scenarios, inputs and assertions; production movement is unchanged.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — correct fixture registration/cleanup for all five previously reported setup failures.
+
+**PlayMode**
+- N/A
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests.
+
 ## 2026-11-28 - refactor/ai-movement-decision-ownership
 
 ### Summary
