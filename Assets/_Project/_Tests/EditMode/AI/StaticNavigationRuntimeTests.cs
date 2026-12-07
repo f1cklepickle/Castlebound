@@ -18,12 +18,14 @@ namespace Castlebound.Tests.AI
             var player = new GameObject("FallbackPlayer");
             var enemy = new GameObject("FallbackEnemy");
             GameObject unavailable = null;
+            StaticNavigationRuntime testRuntime = null;
             try
             {
                 if (uninitialized)
                 {
                     unavailable = new GameObject("UninitializedNavigation");
                     var service = unavailable.AddComponent<StaticNavigationRuntime>();
+                    testRuntime = service;
                     // Invoke only this component's setup; Unity message dispatch is not valid in EditMode.
                     typeof(StaticNavigationRuntime).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
                         .Invoke(service, null);
@@ -54,11 +56,31 @@ namespace Castlebound.Tests.AI
             }
             finally
             {
-                Object.DestroyImmediate(enemy);
-                Object.DestroyImmediate(player);
-                if (unavailable != null) Object.DestroyImmediate(unavailable);
-                foreach (var service in paused) if (service != null) service.enabled = true;
+                try
+                {
+                    // Pair the manual Awake with managed cleanup on this test's component only.
+                    // EditMode destruction need not dispatch OnDestroy for a runtime-only behaviour.
+                    if (testRuntime != null)
+                        typeof(StaticNavigationRuntime).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic)
+                            .Invoke(testRuntime, null);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(enemy);
+                    Object.DestroyImmediate(player);
+                    if (unavailable != null) Object.DestroyImmediate(unavailable);
+                    foreach (var service in paused) if (service != null) service.enabled = true;
+                }
             }
+        }
+
+        [Test]
+        public void UninitializedRuntimeCleanup_AllowsSubsequentMissingRuntimeCase()
+        {
+            UnavailableRuntime_DeclinesChaseWithoutChangingFallbackMovement(true);
+            Assert.IsNull(StaticNavigationRuntime.Instance,
+                "The manually initialized test runtime must leave no managed singleton after cleanup.");
+            UnavailableRuntime_DeclinesChaseWithoutChangingFallbackMovement(false);
         }
 
         [Test]

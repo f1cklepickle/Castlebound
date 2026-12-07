@@ -237,6 +237,30 @@ public class EnemyPredictiveChasePlayTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PredictiveApplication_MatchesExistingSolverForSameGroupThreat(bool compatibilityApi)
+    {
+        var front = CreateEnemy(new Vector2(1.8f, 0f));
+        var trailing = CreateEnemy(new Vector2(3.2f, 0f));
+        front.GetComponent<EnemyLocomotion>().SetMovementState(EnemyController2D.State.HOLD);
+        Physics2D.SyncTransforms();
+        Vector2 expected = new EnemyPredictiveChase().Compute(trailing, player, 3.5f);
+        Assert.That(Mathf.Abs(expected.y), Is.GreaterThan(0.05f),
+            "Fixture must exercise avoidance rather than only direct pursuit.");
+        Vector2 radial = Vector2.up * 7f, tangent = Vector2.right * 4f;
+        var movement = trailing.GetComponent<EnemyLocomotion>();
+        if (compatibilityApi)
+            movement.ApplyPredictiveChase(trailing, player, 3.5f, ref radial, ref tangent);
+        else
+            EnemyMovementDecision.ApplyPredictiveChase(trailing, player, movement, 3.5f, ref radial, ref tangent);
+        Assert.That(Vector2.Distance(radial, expected), Is.LessThan(0.00001f));
+        Assert.That(tangent, Is.EqualTo(Vector2.zero));
+        Assert.That(trailing.Target, Is.SameAs(player));
+        Assert.IsFalse(trailing.GetComponent<EnemyLocomotion>().HasChaseApproachTarget);
+        Assert.IsFalse(trailing.GetComponent<EnemyLocomotion>().IsChaseApproachTurning);
+    }
+
     private EnemyController2D CreateEnemy(Vector2 offset)
     {
         var go = new GameObject("PredictiveMelee");

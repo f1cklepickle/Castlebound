@@ -4,6 +4,127 @@
 
 ---
 
+## 2026-12-07 - codex/ai-consolidation-slice2-main (headless camera smoke test)
+
+### Summary
+- PR #308 PlayMode CI run 47737254334 passed 175 of 176 tests; the camera smoke test alone expected adaptive projection with a Null graphics device.
+- Pixel Perfect Camera 5.1.0 calculates projection in LateUpdate but applies it in OnPreCull; headless execution retains the authored orthographic size.
+- Assert the authored 8.4375 size for GraphicsDeviceType.Null and preserve adaptive projection assertions for graphics-enabled execution, with all scene, camera, configuration and player checks retained.
+
+### New or Updated Tests
+**EditMode**
+- N/A
+
+**PlayMode**
+- ScaleBaselineSmokePlayTests — validate the authored headless projection and the existing resolution-aware rendered projection using the actual graphics device type.
+
+### Notes
+- Validation pending after this correction; Codex has not run local Unity tests. Full GitHub EditMode and PlayMode reruns are required before merging PR #308.
+
+## 2026-12-01 - codex/ai-consolidation-slice1-main (adaptive camera smoke test)
+
+### Summary
+- Replace the fixed runtime orthographic-size expectation with the installed UnityEngine.U2D Pixel Perfect Camera 5.1.0 projection rule for the active Screen dimensions.
+- Assert the existing 32 PPU, 960x540, upscale-render-texture and uncropped/unstretched configuration; account for integer zoom and even intermediate texture height above 1x.
+- Preserve scene-load, camera and player checks; authored camera/scene settings and pending AI fixture corrections are unchanged.
+
+### New or Updated Tests
+**EditMode**
+- N/A
+
+**PlayMode**
+- ScaleBaselineSmokePlayTests — validate adaptive pixel-perfect projection instead of requiring reference-size framing at every Game view resolution.
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests. Static expected sizes: 960x540 and 1920x1080 = 8.4375; 985x718 = 11.21875.
+
+## 2026-12-01 - codex/ai-consolidation-slice1-main (navigation test isolation)
+
+### Summary
+- Pair the unavailable-runtime test's manual Awake with managed OnDestroy cleanup on its own runtime before GameObject destruction, preserving the singleton's strict managed-null contract.
+- Retain all fallback-vector, guard, recovery and null assertions; do not clear unrelated singleton instances or change production navigation.
+- Add an uninitialized-then-missing runtime sequence to detect stale singleton wrappers across test cases.
+
+### New or Updated Tests
+**EditMode**
+- StaticNavigationRuntimeTests — test-owned singleton cleanup and sequential unavailable-runtime isolation.
+
+**PlayMode**
+- N/A
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests.
+
+## 2026-12-01 - codex/ai-consolidation-slice1-main (EditMode approach reference)
+
+### Summary
+- Fix the legacy-bypass fixture failure caused by an uninitialized controller approachSpread reference returning zero approach range in EditMode.
+- Assign the existing spread component through the established test-only reflection pattern and require a matching, positive approach radius before exercising movement.
+- Preserve existing scenarios, geometry, movement values, assertions and production code; retain the earlier owned-registry correction.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — initialize the runtime-cached approach reference and check fixture preconditions for legacy bypass.
+
+**PlayMode**
+- N/A
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests.
+
+## 2026-12-01 - codex/ai-consolidation-slice1-main (EditMode fixture correction)
+
+### Summary
+- Fix manual lifecycle SendMessage calls that produced native ShouldRunBehaviour assertions during EditMode setup and teardown.
+- Register fixture-owned controllers explicitly and remove only those entries; guarantee object cleanup after partial setup without invoking runtime lifecycle callbacks.
+- Preserve the five CHASE, HOLD, explicit-chase, predictive-chase and legacy-bypass scenarios, inputs and assertions; production movement is unchanged.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — correct fixture registration/cleanup for all five previously reported setup failures.
+
+**PlayMode**
+- N/A
+
+### Notes
+- User confirmed all Unity EditMode and PlayMode tests pass after the focused corrections (reported 2026-12-04); Codex did not run Unity tests.
+
+## 2026-11-30 - ai-movement-decision-ownership (Slice 2)
+
+### Summary
+- Centralize predictive fallback eligibility and application policy in EnemyMovementDecision, preserving all three logical eligibility evaluation points and existing reset/vector ordering.
+- Retain the existing locomotion-owned predictive solver and add internal velocity computation; public locomotion eligibility/application APIs delegate to the decision owner.
+- Implement from clean e9deb5c in an isolated detached worktree; exclude all uncommitted #305 research and leave navigation, bypass algorithms, state storage, execution and assets unchanged.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — direct/compatibility eligible velocity and tangent, lost eligibility preserving vectors, eligible-only legacy approach/turn reset, explicit chase after base HOLD and target-facing output.
+
+**PlayMode**
+- EnemyPredictiveChasePlayTests — direct/compatibility fallback matches the existing solver against a same-group threat and clears tangent; existing assertions retained.
+
+### Notes
+- Unity tests and manual validation not run by agent; user must validate behavioral equivalence. No red/green execution or passing-test claim.
+- No commit, staging or PR. Only the two approved production files, two existing test files and this entry changed.
+
+## 2026-11-28 - refactor/ai-movement-decision-ownership
+
+### Summary
+- Extract the existing controller movement-composition sequence into stateless EnemyMovementDecision.Compute with the original order, conditions, resets and outputs.
+- Retain targeting, status handling, facing, execution/submission, animation and lifecycle handling in EnemyController2D; existing components retain all state and tuning.
+- Preserve the exact research baseline in a separate archive/worktree; no navigation, avoidance, separation, recovery, timing, prefab or scene changes in this slice.
+
+### New or Updated Tests
+**EditMode**
+- EnemyMovementDecisionTests — normal CHASE, settled HOLD, explicit chase override, predictive chase, legacy bypass/facing output, unchanged target and no movement application.
+
+**PlayMode**
+- EnemyMovementDecisionPlayTests — clear-space navigation, missing/uninitialized navigation fallback, one coordinated application, forward displacement and target-facing handoff.
+
+### Notes
+- Unity tests and manual acceptance not run by agent; execution and behavioral equivalence remain pending user validation. No red/green pass claimed.
+- Existing assertions and research diagnostics remain unchanged. No commit or PR; known movement defects are part of the comparison baseline.
+
 ## 2026-10-01 - fix-first-contact-separation P1 overlap chains
 
 ### Summary

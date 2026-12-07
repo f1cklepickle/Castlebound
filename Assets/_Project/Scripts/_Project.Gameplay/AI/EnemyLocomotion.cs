@@ -27,20 +27,19 @@ public class EnemyLocomotion : MonoBehaviour
 
     public bool CanUsePredictiveChase(EnemyController2D owner, Transform player)
     {
-        return EnemyPredictiveChase.IsEligible(owner, player, this);
+        return EnemyMovementDecision.CanUsePredictiveChase(owner, player, this);
     }
 
     public void ApplyPredictiveChase(EnemyController2D owner, Transform player, float speed,
         ref Vector2 radial, ref Vector2 tangent)
     {
-        if (!CanUsePredictiveChase(owner, player))
-        {
-            ResetPredictiveChase();
-            return;
-        }
-        ResetChaseApproachTarget();
-        radial = predictiveChase.Compute(owner, player, speed);
-        tangent = Vector2.zero;
+        EnemyMovementDecision.ApplyPredictiveChase(owner, player, this, speed, ref radial, ref tangent);
+    }
+
+    // Algorithm access only: the decision owner performs eligibility and reset orchestration.
+    internal Vector2 ComputePredictiveChaseVelocity(EnemyController2D owner, Transform player, float speed)
+    {
+        return predictiveChase.Compute(owner, player, speed);
     }
 
     public void ResetPredictiveChase()

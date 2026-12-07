@@ -265,88 +265,13 @@ public class EnemyController2D : MonoBehaviour
         }
         if (steerTarget == null) steerTarget = target;
         float surfaceDistance = Engagement.SurfaceDistanceTo(target);
-        Locomotion.ComputeBaseMovement(
-            pos,
-            steerTarget,
-            barrier,
-            surfaceDistance,
-            Engagement.EngagementDistance,
-            Engagement.ReleaseMargin,
-            reseatBias,
-            speed,
-            orbitBase,
-            maxTangent,
-            outrunFrames,
-            epsilonDist,
-            _gapCW,
-            _gapCCW,
-            out Vector2 radial,
-            out Vector2 tangent);
-
-        if (!Locomotion.CanUsePredictiveChase(this, player) &&
-            Locomotion.CurrentState == State.CHASE &&
-            !Locomotion.IsChaseRequested &&
-            CurrentTargetType == EnemyTargetType.Player &&
-            approachSpread != null &&
-            surroundEligibility != null &&
-            surroundEligibility.IsEligibleFor(player))
-        {
-            Vector2 toPlayer = player != null ? (Vector2)player.position - pos : Vector2.zero;
-            float distanceToPlayer = toPlayer.magnitude;
-            Vector2 directionToPlayer = distanceToPlayer > 0f ? toPlayer / distanceToPlayer : Vector2.zero;
-            approachSpread.Compute(
-                radial,
-                directionToPlayer,
-                Locomotion.HoldMovementPolicySource == null ? _chaseSoftSeparation : _approachSeparation,
-                _hasApproachNeighbors,
-                _approachSpreadBias,
-                surfaceDistance,
-                Engagement.EngagementDistance,
-                _gapCW,
-                _gapCCW,
-                _surroundParticipantCount > 1,
-                speed,
-                out radial,
-                out tangent,
-                meleePlayerChase: Locomotion.HoldMovementPolicySource == null);
-        }
-
-        if (Locomotion.IsChaseRequested && steerTarget != null)
-        {
-            Vector2 toTarget = (Vector2)steerTarget.position - pos;
-            radial = toTarget.sqrMagnitude > 0f ? toTarget.normalized * speed : Vector2.zero;
-            tangent = Vector2.zero;
-            Locomotion.SetMovementState(State.CHASE);
-        }
-
-        Locomotion.ApplyHoldMovementPolicy(
-            pos,
-            target,
-            _approachSeparation,
-            _hasApproachNeighbors,
-            _approachSpreadBias,
-            speed,
-            ref radial,
-            ref tangent);
-
-        bool bypassing = false;
-        Vector2 approachPoint = pos;
-        if (navigationChase != null && navigationChase.Apply(speed, dt, ref radial, ref tangent))
-        {
-            // The adapter composes navigation and existing avoidance; combat state is already resolved above.
-        }
-        else if (Locomotion.CanUsePredictiveChase(this, player))
-        {
-            Locomotion.ApplyPredictiveChase(this, player, speed, ref radial, ref tangent);
-        }
-        else
-        {
-            Locomotion.ResetPredictiveChase();
-            bypassing = Locomotion.TryApplyChaseApproachTarget(this, player,
-                surroundEligibility != null && surroundEligibility.IsEligibleFor(player),
-                _approachSpreadBias, surfaceDistance, Engagement.EngagementDistance, speed, dt,
-                ref radial, ref tangent, out approachPoint);
-        }
+        EnemyMovementDecision.Compute(
+            this, Locomotion, Engagement, navigationChase, approachSpread, surroundEligibility,
+            pos, steerTarget, target, barrier, player, surfaceDistance,
+            reseatBias, speed, orbitBase, maxTangent, outrunFrames, epsilonDist,
+            _gapCW, _gapCCW, _approachSeparation, _chaseSoftSeparation,
+            _hasApproachNeighbors, _approachSpreadBias, _surroundParticipantCount, dt,
+            out Vector2 radial, out Vector2 tangent, out bool bypassing, out Vector2 approachPoint);
         if (bypassing) Facing.FacePoint(pos, approachPoint, dt);
         else Facing.FaceTarget(pos, target, dt);
 
