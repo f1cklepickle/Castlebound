@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-07 - codex/ai-consolidation-slice2-main (headless camera smoke test)
+
+### Summary
+- PR #308 PlayMode CI run 47737254334 passed 175 of 176 tests; the camera smoke test alone expected adaptive projection with a Null graphics device.
+- Pixel Perfect Camera 5.1.0 calculates projection in LateUpdate but applies it in OnPreCull; headless execution retains the authored orthographic size.
+- Assert the authored 8.4375 size for GraphicsDeviceType.Null and preserve adaptive projection assertions for graphics-enabled execution, with all scene, camera, configuration and player checks retained.
+
+### New or Updated Tests
+**EditMode**
+- N/A
+
+**PlayMode**
+- ScaleBaselineSmokePlayTests — validate the authored headless projection and the existing resolution-aware rendered projection using the actual graphics device type.
+
+### Notes
+- Validation pending after this correction; Codex has not run local Unity tests. Full GitHub EditMode and PlayMode reruns are required before merging PR #308.
+
 ## 2026-12-01 - codex/ai-consolidation-slice1-main (adaptive camera smoke test)
 
 ### Summary
