@@ -38,10 +38,25 @@ public class EnemyStaticNavigationPlayTests
     {
         if (!condition) Assert.Fail(reason + " " + DescribeNavigation(enemy));
     }
+    private string DescribeDisplacements(EnemyNavigationChase adapter, EnemySeparationCollider sensor)
+    {
+        double tick = Time.fixedTimeAsDouble;
+        string submitted = sensor != null && sensor.DebugSubmissionTime == tick
+            ? sensor.DebugRequestedStep.ToString("F6") : "unavailable this tick";
+        string final = sensor != null && sensor.DebugApplicationTime == tick
+            ? sensor.DebugAppliedStep.ToString("F6") : "unavailable this tick";
+        string guard = adapter.DebugLastGuardTime == tick
+            ? $"last navigation guard query={adapter.DebugRequestedDisplacement.ToString("F6")}, " +
+              $"last navigation guard allowed displacement={adapter.DebugAllowedDisplacement.ToString("F6")}, " +
+              $"guard={adapter.DebugGuardState}, guardCenter={(adapter.DebugGuardCenter - origin).ToString("F6")}"
+            : "last navigation guard query=not queried this tick";
+        return $"fixedTime={tick}, submitted ordinary displacement={submitted}, {guard}, final coordinated ordinary displacement={final}";
+    }
     private string DescribeNavigation(EnemyController2D enemy)
     {
         var adapter = enemy.GetComponent<EnemyNavigationChase>();
         var navigation = adapter.Navigation;
+        var sensor = enemy.GetComponentInChildren<EnemySeparationCollider>();
         Vector2 center = enemy.GetComponent<CircleCollider2D>().bounds.center;
         // Failure-only queries use a separate sampler so diagnostics do not consume the service budget.
         var sampler = new StaticNavigationWorld2D(runtime.BodyRadius);
@@ -63,12 +78,9 @@ public class EnemyStaticNavigationPlayTests
             $"pointClear={sampler.IsPointClear(center)}, {route}, submitted={runtime.SubmittedRequests}, " +
             $"sampling={runtime.SamplingQueriesLastTick}, liveQueries={runtime.LiveQueriesThisFrame}, " +
             $"revision={runtime.Cache.Revision}, expansions={runtime.Scheduler.DebugTotalExpansions}, " +
-            $"preferred={adapter.DebugPreferredVelocity.ToString("F6")}, avoidance={adapter.DebugAvoidanceVelocity.ToString("F6")}, " +
-            $"requestedStep={adapter.DebugRequestedDisplacement.ToString("F6")}, allowedStep={adapter.DebugAllowedDisplacement.ToString("F6")}, " +
-            $"guard={adapter.DebugGuardState}, guardCenter={(adapter.DebugGuardCenter - origin).ToString("F6")}, " +
-            $"guardTime={adapter.DebugMovementTime}, fixedTime={Time.fixedTime}, " +
+            $"last recorded preferred={adapter.DebugPreferredVelocity.ToString("F6")}, last recorded avoidance={adapter.DebugAvoidanceVelocity.ToString("F6")}, " +
+            $"{DescribeDisplacements(adapter, sensor)}, " +
             $"bodyVelocity={body.velocity.ToString("F6")}, " +
-            $"freshStepClear={sampler.IsSegmentClear(center, center + adapter.DebugRequestedDisplacement)}, " +
             $"contacts={contactCount}{contactDetails}";
     }
     private BoxCollider2D Wall(Vector2 position, Vector2 size)
@@ -100,6 +112,43 @@ public class EnemyStaticNavigationPlayTests
         Physics2D.SyncTransforms(); return enemy;
     }
 
+    [UnityTest] public IEnumerator LastGuardQuery_SurvivesDifferentApplication_AndExpiresOnRootedTick()
+    {
+        var enemy = Enemy(Vector2.left * 4f);
+        var adapter = enemy.GetComponent<EnemyNavigationChase>();
+        var sensor = enemy.GetComponentInChildren<EnemySeparationCollider>();
+        yield return new WaitForFixedUpdate();
+        Assert.That(adapter.GuardMovement, Is.True);
+        Vector2 submitted = Vector2.right * enemy.Speed * Time.fixedDeltaTime;
+        sensor.Submit(submitted, null, Time.fixedDeltaTime);
+        var step = sensor.Snapshot(Time.fixedDeltaTime);
+        Assert.That(adapter.ConstrainFinalDisplacement(submitted), Is.EqualTo(submitted));
+        Vector2 lastCandidate = submitted * 0.75f;
+        Assert.That(adapter.ConstrainFinalDisplacement(lastCandidate), Is.EqualTo(lastCandidate));
+        int queriesAfterGuard = runtime.LiveQueriesThisFrame;
+        step.Displacement = submitted * 0.5f;
+        sensor.Apply(step, false);
+
+        double tick = Time.fixedTimeAsDouble;
+        Assert.That(adapter.DebugLastGuardTime, Is.EqualTo(tick));
+        Assert.That(adapter.DebugRequestedDisplacement, Is.EqualTo(lastCandidate));
+        Assert.That(adapter.DebugAllowedDisplacement, Is.EqualTo(lastCandidate));
+        Assert.That(sensor.DebugRequestedStep, Is.EqualTo(submitted));
+        Assert.That(sensor.DebugAppliedStep, Is.EqualTo(step.Displacement));
+        Assert.That(runtime.LiveQueriesThisFrame, Is.EqualTo(queriesAfterGuard));
+
+        enemy.GetComponent<EnemyRootReceiver>().RootForSeconds(10f);
+        yield return new WaitForFixedUpdate();
+        Assert.That(Time.fixedTimeAsDouble, Is.GreaterThan(tick));
+        Assert.That(adapter.DebugLastGuardTime, Is.EqualTo(tick));
+        Assert.That(sensor.DebugSubmissionTime, Is.EqualTo(tick));
+        Assert.That(sensor.DebugApplicationTime, Is.EqualTo(Time.fixedTimeAsDouble));
+        Assert.That(sensor.DebugAppliedStep, Is.EqualTo(Vector2.zero));
+        string trace = DescribeDisplacements(adapter, sensor);
+        StringAssert.Contains("last navigation guard query=not queried this tick", trace);
+        StringAssert.Contains("submitted ordinary displacement=unavailable this tick", trace);
+    }
+
     [UnityTest] public IEnumerator PenetrationRecovery_VaultExitResetsRouteAndResumesAuthoredSpeed()
     {
         var wall = Wall(Vector2.zero, new Vector2(1.1f, 2f));
@@ -107,6 +156,7 @@ public class EnemyStaticNavigationPlayTests
         var adapter = enemy.GetComponent<EnemyNavigationChase>();
         var body = enemy.GetComponent<Rigidbody2D>();
         var primary = enemy.GetComponent<CircleCollider2D>();
+        var sensor = enemy.GetComponentInChildren<EnemySeparationCollider>();
         float deadline = Time.time + 12f;
         while (Time.time < deadline && (adapter.Navigation == null || adapter.Navigation.RouteCount == 0))
             yield return new WaitForFixedUpdate();
@@ -129,7 +179,8 @@ public class EnemyStaticNavigationPlayTests
             float gap = Physics2D.Distance(primary, wall).distance;
             Assert.That(gap, Is.GreaterThanOrEqualTo(Mathf.Min(previousGap, -0.002f) - 0.002f),
                 "Recovery must not deepen penetration or reenter the Vault.");
-            Assert.That(adapter.DebugAllowedDisplacement.magnitude, Is.LessThanOrEqualTo(2f * Time.fixedDeltaTime + 0.0001f));
+            Assert.That(sensor.DebugApplicationTime, Is.EqualTo(Time.fixedTimeAsDouble));
+            Assert.That(sensor.DebugAppliedStep.magnitude, Is.LessThanOrEqualTo(2f * Time.fixedDeltaTime + 0.0001f));
             if (cleared)
             {
                 float distance = Vector2.Distance(body.position, previous);

@@ -35,7 +35,8 @@ namespace Castlebound.Gameplay.AI
         public Vector2 DebugAllowedDisplacement { get; private set; }
         public Vector2 DebugGuardCenter { get; private set; }
         public StaticNavigationSampleState DebugGuardState { get; private set; }
-        public float DebugMovementTime { get; private set; }
+        // Recovery can query several candidates in one fixed step.
+        public double? DebugLastGuardTime { get; private set; }
 #endif
 
         private void Awake()
@@ -127,19 +128,18 @@ namespace Castlebound.Gameplay.AI
         }
         public Vector2 ConstrainFinalDisplacement(Vector2 displacement)
         {
-#if UNITY_EDITOR
-            DebugMovementTime = Time.fixedTime;
-            DebugRequestedDisplacement = displacement;
-            DebugAllowedDisplacement = displacement;
-            DebugGuardState = StaticNavigationSampleState.Unknown;
-#endif
             if (!GuardMovement || displacement.sqrMagnitude == 0f) return displacement;
             if (runtime == null || bodyCollider == null) return Vector2.zero;
+#if UNITY_EDITOR
+            DebugLastGuardTime = Time.fixedTimeAsDouble;
+            DebugRequestedDisplacement = displacement;
+#endif
             if (recovery.IsActive)
             {
                 Vector2 recovered = runtime.ConstrainRecovery(recovery, bodyCollider, displacement);
 #if UNITY_EDITOR
                 DebugGuardCenter = bodyCollider.bounds.center;
+                DebugGuardState = StaticNavigationSampleState.Unknown;
                 DebugAllowedDisplacement = recovered;
 #endif
                 return recovered;
@@ -161,17 +161,5 @@ namespace Castlebound.Gameplay.AI
         }
         private void OnDisable() => Suspend();
         private void OnDestroy() => navigation?.Dispose();
-#if UNITY_EDITOR
-        public void Debug_RecordAppliedLocomotion(Vector2 displacement)
-        {
-            if (DebugMovementTime != Time.fixedTime)
-            {
-                DebugRequestedDisplacement = Vector2.zero;
-                DebugGuardState = StaticNavigationSampleState.Unknown;
-            }
-            DebugMovementTime = Time.fixedTime;
-            DebugAllowedDisplacement = displacement;
-        }
-#endif
     }
 }

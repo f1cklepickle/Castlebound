@@ -6,6 +6,34 @@ namespace Castlebound.Tests.AI
 {
     public class EnemySeparationWorldGuardTests
     {
+        [Test]
+        public void SubmissionAndApplication_RecordSeparateOrdinarySteps()
+        {
+            var actor = new GameObject("TraceBody");
+            try
+            {
+                actor.AddComponent<Rigidbody2D>();
+                var sensor = actor.AddComponent<EnemySeparationCollider>();
+                var navigation = actor.AddComponent<EnemyNavigationChase>();
+                Vector2 submitted = Vector2.right * 0.04f;
+                Vector2 resolved = submitted * 0.5f;
+                Assert.That(sensor.DebugSubmissionTime, Is.Null);
+                Assert.That(sensor.DebugApplicationTime, Is.Null);
+                sensor.Submit(submitted, null, Time.fixedDeltaTime);
+                var step = sensor.Snapshot(Time.fixedDeltaTime);
+                step.Displacement = resolved;
+                step.External = Vector2.up;
+                sensor.Apply(step, false);
+
+                Assert.That(sensor.DebugSubmissionTime, Is.EqualTo(Time.fixedTimeAsDouble));
+                Assert.That(sensor.DebugRequestedStep, Is.EqualTo(submitted));
+                Assert.That(sensor.DebugApplicationTime, Is.EqualTo(Time.fixedTimeAsDouble));
+                Assert.That(sensor.DebugAppliedStep, Is.EqualTo(resolved));
+                Assert.That(navigation.DebugLastGuardTime, Is.Null);
+            }
+            finally { Object.DestroyImmediate(actor); }
+        }
+
         [TestCase(0f)] [TestCase(2200f)]
         public void InwardRecovery_PreservesSignedWallGap_AndAllowsEscape(float coordinate)
         {

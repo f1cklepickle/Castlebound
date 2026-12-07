@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-07 - refactor/ai-movement-decision-slice3
+
+### Summary
+- Record accepted ordinary submissions and final coordinated ordinary commands at their respective fixed times.
+- Preserve the last navigation guard query and result across coordinated application.
+- Report missing samples explicitly and check the recovery speed bound against the final ordinary command.
+
+### New or Updated Tests
+**EditMode**
+- EnemySeparationWorldGuardTests — verify separate submission and application samples, exclusion of external displacement, and absence of a guard sample.
+
+**PlayMode**
+- EnemyStaticNavigationPlayTests — verify repeated guard queries, a different final command, and a rooted tick with no new query or submission.
+
+### Notes
+- User confirmed all EditMode and PlayMode tests passed and MainPrototype behavior appeared unchanged.
+
 ## 2026-12-07 - codex/ai-consolidation-slice2-main (headless camera smoke test)
 
 ### Summary
