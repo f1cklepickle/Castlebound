@@ -31,7 +31,9 @@ public sealed class EnemySeparationCollider : MonoBehaviour
     public int DebugFallbackCorrectionCount => 0;
     public int DebugMovesLastStep { get; private set; }
     public Vector2 DebugRequestedStep { get; private set; }
+    public double? DebugSubmissionTime { get; private set; }
     public Vector2 DebugAppliedStep { get; private set; }
+    public double? DebugApplicationTime { get; private set; }
     public bool DebugDiscoverySaturated { get; private set; }
     public void Debug_ResetFallbackCorrectionCount() { }
 #endif
@@ -47,6 +49,10 @@ public sealed class EnemySeparationCollider : MonoBehaviour
         // Repeated submissions replace intent; an impulse is consumed only once for this application.
         if (!pending) external = knockback != null ? knockback.ConsumeDisplacement(dt) : Vector2.zero;
         desired = displacement; pending = true;
+#if UNITY_EDITOR
+        DebugRequestedStep = desired;
+        DebugSubmissionTime = Time.fixedTimeAsDouble;
+#endif
         return desired.sqrMagnitude + external.sqrMagnitude > Mathf.Epsilon;
     }
 
@@ -59,7 +65,7 @@ public sealed class EnemySeparationCollider : MonoBehaviour
         // policies retain their own proposed allowance; root/stagger always have zero authority.
         if (locomotion != null && locomotion.IsInHoldRange) allowance = Mathf.Min(allowance, pending ? desired.magnitude : 0f);
 #if UNITY_EDITOR
-        DebugMovesLastStep = 0; DebugRequestedStep = pending ? desired : Vector2.zero;
+        DebugMovesLastStep = 0;
 #endif
         return new EnemySeparationBody { Id = GetInstanceID(), Position = Collider.bounds.center,
             Radius = Collider.bounds.extents.x, Budget = locked ? 0f : Mathf.Max(0f, allowance), Locked = locked,
@@ -91,7 +97,7 @@ public sealed class EnemySeparationCollider : MonoBehaviour
         reportedMovement = moved;
 #if UNITY_EDITOR
         DebugMovesLastStep = 1; DebugAppliedStep = ordinary; DebugDiscoverySaturated = saturated;
-        if (navigation != null) navigation.Debug_RecordAppliedLocomotion(ordinary);
+        DebugApplicationTime = Time.fixedTimeAsDouble;
 #endif
         pending = false; desired = external = Vector2.zero;
     }
