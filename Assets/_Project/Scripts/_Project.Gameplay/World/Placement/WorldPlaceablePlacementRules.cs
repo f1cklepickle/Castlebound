@@ -36,15 +36,15 @@ namespace Castlebound.Gameplay.World.Placement
             return !occupancy.IsAnyCellOccupied(snappedWorldPosition, definition.Footprint);
         }
 
-        public static PlaceablePlacementSurface ResolveAvailableSurface(
+        public static PlaceablePlacementSurface? ResolveAvailableSurface(
             Vector2 snappedWorldPosition,
             GridFootprint footprint,
-            PlaceablePlacementSurface fallbackSurface,
             Collider2D castleRegion)
         {
-            if (castleRegion == null || !footprint.IsValid)
+            if (!footprint.IsValid || castleRegion == null
+                || !castleRegion.isActiveAndEnabled || castleRegion.shapeCount == 0)
             {
-                return fallbackSurface;
+                return null;
             }
 
             foreach (var cell in EnumerateFootprintCells(snappedWorldPosition, footprint))

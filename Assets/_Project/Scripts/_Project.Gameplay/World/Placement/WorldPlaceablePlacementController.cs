@@ -1,4 +1,3 @@
-using Castlebound.Gameplay.AI;
 using Castlebound.Gameplay.Castle;
 using Castlebound.Gameplay.Input;
 using System;
@@ -25,7 +24,6 @@ namespace Castlebound.Gameplay.World.Placement
         [SerializeField] private Sprite placeholderPreviewSprite;
         [SerializeField] private Button confirmButton;
         [SerializeField] private Button cancelButton;
-        [SerializeField] private PlaceablePlacementSurface currentSurface = PlaceablePlacementSurface.OutsideGround;
         [SerializeField] private LayerMask placementBlockingLayers;
         [SerializeField] private float gridCellSize = 1f;
         [SerializeField] private Color validPreviewColor = new Color(0.35f, 1f, 0.35f, 0.55f);
@@ -187,10 +185,9 @@ namespace Castlebound.Gameplay.World.Placement
             var availableSurface = WorldPlaceablePlacementRules.ResolveAvailableSurface(
                 snappedWorldPosition,
                 selectedPlaceable.Footprint,
-                currentSurface,
                 castleRegionCollider);
 
-            if (IsFootprintBlocked(snappedWorldPosition, selectedPlaceable.Footprint))
+            if (!availableSurface.HasValue || IsFootprintBlocked(snappedWorldPosition, selectedPlaceable.Footprint))
             {
                 return false;
             }
@@ -198,7 +195,7 @@ namespace Castlebound.Gameplay.World.Placement
             return WorldPlaceablePlacementRules.CanPlaceAt(
                 selectedPlaceable,
                 snappedWorldPosition,
-                availableSurface,
+                availableSurface.Value,
                 occupancy);
         }
 
@@ -257,11 +254,6 @@ namespace Castlebound.Gameplay.World.Placement
                 {
                     uiParent = canvas.transform;
                 }
-            }
-
-            if (castleRegionCollider == null)
-            {
-                castleRegionCollider = ResolveCastleRegionCollider();
             }
 
             if (touchAimAttackZone == null)
@@ -423,26 +415,6 @@ namespace Castlebound.Gameplay.World.Placement
             }
 
             playerController?.ClearAttackInputState();
-        }
-
-        private static Collider2D ResolveCastleRegionCollider()
-        {
-            var detector = CastleRegionDetector.Instance != null
-                ? CastleRegionDetector.Instance
-                : FindObjectOfType<CastleRegionDetector>();
-            if (detector != null)
-            {
-                return detector.GetComponent<Collider2D>();
-            }
-
-            var tracker = FindObjectOfType<CastleRegionTracker>();
-            if (tracker != null)
-            {
-                return tracker.GetComponent<Collider2D>();
-            }
-
-            var regionObject = GameObject.Find("CastleRegion");
-            return regionObject != null ? regionObject.GetComponent<Collider2D>() : null;
         }
 
         private bool IsFootprintBlocked(Vector2 snappedWorldPosition, GridFootprint footprint)

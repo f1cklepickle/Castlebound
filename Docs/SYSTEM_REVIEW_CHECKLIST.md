@@ -18,14 +18,14 @@ A dependency is something to **check at the point of use**. A tower review can u
 
 ## A. Castle space and physical structures
 
-- [x] **A1 · Grid, painted tiles and placement surfaces.** Review complete. Keep grid snapping and modular painting for the current trap. Refactor the separate source of interior geometry used by placement. The scene change remains pending.
+- [x] **A1 · Grid, painted tiles and placement surfaces.** Placement and actor tracking now share the painted floor trigger. The 1×1 outside-only trap keeps its grid snapping, blocker and occupancy checks.
 - [ ] **A2 · Region membership and access.** Follow `CastleRegionTracker` through player and enemy entry, exit, disable and re-enable. Check one effective transition per crossing and no updates while disabled. Verify duplicate tracker behavior against its warning. Check targeting and shop access separately. The tracker supplies location. Each action owns its permission rules.
 - [ ] **A3 · Gates, tower plots and spawn lanes.** Trace painted markers through `BarrierTilemapLayoutSource`, `BarrierAssemblyBootstrap` and `BarrierAssemblyBuilder`. Match each gate to its side, two plots and three spawn markers. Bootstrap clears generated objects and `EnemySpawnerRunner` reads spawn positions at startup. In a disposable fixture, check what survives rebuilding an unchanged gate with damage, an upgrade and an occupied plot. Record any lost state, orphaned tower or stale lane. Leave removed-site relocation and refunds open for design.
 - [ ] **A4 · Gate damage, repair and upgrades.** Break a gate, attempt repair with an actor in the opening, then repair when clear. Compare health, solidity, overlap handling, enemy target, navigation invalidation and visuals. Check that changing a wall sprite leaves collision intact. Verify upgrade cost and phase separately from repair.
 
 ### A1 review · Where does the castle end?
 
-**Baseline.** The supplied Unity MCP Play Mode report covers [MainPrototype](../Assets/_Project/Scenes/MainPrototype.unity) on `refactor/navigation-continuous-pursuit` at `b3672b5` with local changes. It records a clean scene before and after, with the Editor returned to Edit Mode. The documentation branch starts at `ab3c471`. Repeat the relevant checks on the implementation branch.
+**Historical baseline.** The supplied Unity MCP Play Mode report covers [MainPrototype](../Assets/_Project/Scenes/MainPrototype.unity) on `refactor/navigation-continuous-pursuit` at `b3672b5` with local changes. It records a clean scene before and after, with the Editor returned to Edit Mode. The table describes that run.
 
 | Play Mode check | Reported observation | Interpretation |
 |---|---|---|
@@ -36,11 +36,13 @@ A dependency is something to **check at the point of use**. A tower review can u
 
 **Limits.** The diagnostic called preview and commit methods directly. It did not cover touch input, production tracker entry or exit callbacks, or the automated suite. The earlier 3×3 corner sample at `(7, 8)` had four of nine points inside the polygon in a geometry model. It was not a Play Mode test of an interior building.
 
-**Verdict and follow-up.** Use painted floor as the intended interior authority. At `ab3c471` the trap controller still references the polygon. For the proposed change, verify the controller references the exact floor collider on the tracker's GameObject. Check clear outside, interior, blocked and occupied anchors, then isolate the painted extension from wall blocking. Audit polygon and fallback consumers before retirement.
+**Implementation and verification on the `afe93f2` base ([#315](https://github.com/f1cklepickle/Castlebound/issues/315)).** The strengthened EditMode scene test first found the old `CastleRegion` polygon. It now checks object identity against the `TilemapCollider2D` on the tracker's painted floor. Removed the redundant polygon, unused detector, automatic region searches and default-surface fallback. Unassigned or disabled geometry produces an invalid preview and rejects confirmation. An empty floor supplies no surface.
+
+**PlayMode regression.** In `MainPrototype`, the test checks the existing interior at `(4, 4)` and a clear anchor at `(13, 4)` outside the wall. Painting a copy of the floor module at cell `(12, 4)` made the tracker contain the anchor while the old placement binding still allowed it. With the shared collider, the locked preview changes to invalid and confirmation rejects it. Removing the module restores eligibility. Placing a trap reserves the anchor until destruction. The test restores the temporary tile and exercises the controller directly. EditMode tests isolate wall and barrier blocking.
 
 **Revisit when** tile dimensions, origins, collider shapes, snapping, placement bindings or footprint policy change. Test multi-cell containment when an actual construction feature requires it. Keep connectivity and enclosure enforcement in the future construction review.
 
-**Starting tests** — `WorldGridBaselineTests`, `CastleFloorRegionContractTests`, `CastleTilemapRuntimeContractsPlayTests`, `EnemyRegionStatePlayTests`, `MainPrototypeBarrierAssemblyIntegrationTests`, `BarrierRepairOverlapIntegrationPlayTests`.
+**Starting tests** — `BearTrapPlacementPrototypeTests`, `WorldGridBaselineTests`, `CastleFloorRegionContractTests`, `CastleTilemapRuntimeContractsPlayTests`, `EnemyRegionStatePlayTests`, `MainPrototypeBarrierAssemblyIntegrationTests`, `BarrierRepairOverlapIntegrationPlayTests`.
 
 ## B. Wave timing, rewards and ownership of items
 

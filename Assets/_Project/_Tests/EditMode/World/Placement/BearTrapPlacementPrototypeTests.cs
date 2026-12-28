@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Castlebound.Gameplay.AI;
 using Castlebound.Gameplay.Input;
 using Castlebound.Gameplay.Castle;
 using Castlebound.Gameplay.World.Placement;
@@ -9,6 +10,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Tilemaps;
 
 namespace Castlebound.Tests.World.Placement
 {
@@ -119,16 +121,23 @@ namespace Castlebound.Tests.World.Placement
                 scene = EditorSceneManager.OpenScene(MainPrototypeScenePath, OpenSceneMode.Additive);
                 Assert.IsTrue(scene.isLoaded, "MainPrototype scene failed to load.");
 
-                var controller = Object.FindObjectOfType<WorldPlaceablePlacementController>();
+                var roots = scene.GetRootGameObjects();
+                var controller = roots.SelectMany(root => root.GetComponentsInChildren<WorldPlaceablePlacementController>())
+                    .Single();
+                var tracker = roots.SelectMany(root => root.GetComponentsInChildren<CastleRegionTracker>()).Single();
+                var floor = tracker.GetComponent<TilemapCollider2D>();
+                Assert.That(tracker.name, Is.EqualTo("CastleFloorTilemap"));
+                Assert.NotNull(floor);
 
-                Assert.NotNull(controller, "MainPrototype should include the prototype bear trap placement controller.");
+                Assert.That(controller.name, Is.EqualTo("BearTrapPlacementPrototype"));
                 Assert.NotNull(controller.DefaultPlaceable, "MainPrototype should reference the bear trap definition.");
                 Assert.That(controller.DefaultPlaceable.Id, Is.EqualTo("defense.bear_trap"));
 
                 var serializedController = new SerializedObject(controller);
-                Assert.NotNull(
+                Assert.AreSame(
+                    floor,
                     serializedController.FindProperty("castleRegionCollider").objectReferenceValue,
-                    "MainPrototype placement controller should reference the castle region collider for outside-ground validation.");
+                    "Placement must reference the exact painted floor collider used by the region tracker.");
                 Assert.That(
                     serializedController.FindProperty("placementBlockingLayers").intValue,
                     Is.EqualTo(LayerMask.GetMask("Walls", "Barriers")),
@@ -194,7 +203,7 @@ namespace Castlebound.Tests.World.Placement
         [Test]
         public void PlacementRules_ResolveCastleRegionAsCastleFloor()
         {
-            var regionObject = new GameObject("CastleRegion");
+            var regionObject = new GameObject("TestFloor");
             var region = regionObject.AddComponent<BoxCollider2D>();
             region.size = new Vector2(4f, 4f);
 
@@ -204,7 +213,6 @@ namespace Castlebound.Tests.World.Placement
                     WorldPlaceablePlacementRules.ResolveAvailableSurface(
                         Vector2.zero,
                         GridFootprint.OneByOne,
-                        PlaceablePlacementSurface.OutsideGround,
                         region),
                     Is.EqualTo(PlaceablePlacementSurface.CastleFloor));
 
@@ -212,7 +220,6 @@ namespace Castlebound.Tests.World.Placement
                     WorldPlaceablePlacementRules.ResolveAvailableSurface(
                         new Vector2(5f, 0f),
                         GridFootprint.OneByOne,
-                        PlaceablePlacementSurface.OutsideGround,
                         region),
                     Is.EqualTo(PlaceablePlacementSurface.OutsideGround));
             }
@@ -223,10 +230,64 @@ namespace Castlebound.Tests.World.Placement
         }
 
         [Test]
+        public void EmptyFloorTilemap_HasNoAvailableSurface()
+        {
+            var floor = new GameObject("EmptyFloor", typeof(Tilemap), typeof(TilemapCollider2D));
+            try
+            {
+                var collider = floor.GetComponent<TilemapCollider2D>();
+                Assert.IsTrue(collider.isActiveAndEnabled);
+                Assert.IsNull(WorldPlaceablePlacementRules.ResolveAvailableSurface(
+                    Vector2.zero, GridFootprint.OneByOne, collider));
+            }
+            finally
+            {
+                Object.DestroyImmediate(floor);
+            }
+        }
+
+        [TestCase(false, TestName = "UnassignedFloor_InvalidatesPreviewAndRejectsConfirmation")]
+        [TestCase(true, TestName = "DisabledFloor_InvalidatesPreviewAndRejectsConfirmation")]
+        public void MissingRegion_InvalidatesPreviewAndRejectsConfirmation(bool disabledFloor)
+        {
+            var root = new GameObject("PlacementController");
+            var controller = root.AddComponent<WorldPlaceablePlacementController>();
+            var definition = CreateBearTrapDefinition();
+            try
+            {
+                if (disabledFloor)
+                {
+                    BindTestFloor(controller).enabled = false;
+                }
+
+                var preview = new GameObject("Preview").AddComponent<SpriteRenderer>();
+                preview.transform.SetParent(root.transform);
+                SetPrivateField(controller, "previewRenderer", preview);
+                SetPrivateField(controller, "invalidPreviewColor", Color.red);
+                Assert.IsTrue(controller.BeginPlacement(definition));
+
+                var anchor = new Vector2(4f, -2f);
+                controller.LockPlacementTarget(anchor);
+                Assert.IsTrue(preview.gameObject.activeInHierarchy);
+                Assert.That(preview.color, Is.EqualTo(Color.red));
+                Assert.IsFalse(controller.CanPlaceSelectedAt(anchor));
+                Assert.IsFalse(controller.ConfirmPlacement());
+                Assert.That(CountPlacedTraps(root.transform), Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(definition.Prefab);
+                Object.DestroyImmediate(definition);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void ConfirmPlacement_PlacesLockedTrapAndKeepsPlacementActiveForNextTrap()
         {
             var controllerObject = new GameObject("PlacementController");
             var controller = controllerObject.AddComponent<WorldPlaceablePlacementController>();
+            BindTestFloor(controller);
             var definition = CreateBearTrapDefinition();
 
             try
@@ -254,39 +315,11 @@ namespace Castlebound.Tests.World.Placement
         }
 
         [Test]
-        public void ConfirmPlacement_RejectsOccupiedLockedCell()
+        public void ConfirmPlacement_RejectsOccupiedCellUntilReleased()
         {
             var controllerObject = new GameObject("PlacementController");
             var controller = controllerObject.AddComponent<WorldPlaceablePlacementController>();
-            var definition = CreateBearTrapDefinition();
-
-            try
-            {
-                Assert.IsTrue(controller.BeginPlacement(definition));
-
-                controller.LockPlacementTarget(new Vector2(4f, -2f));
-                Assert.IsTrue(controller.ConfirmPlacement());
-
-                controller.LockPlacementTarget(new Vector2(4f, -2f));
-                Assert.IsFalse(controller.ConfirmPlacement());
-
-                Assert.IsTrue(controller.IsPlacementActive);
-                Assert.IsTrue(controller.HasLockedTarget, "Rejected placement should keep the locked cell for player correction.");
-                Assert.That(CountPlacedTraps(controllerObject.transform), Is.EqualTo(1));
-            }
-            finally
-            {
-                Object.DestroyImmediate(definition.Prefab);
-                Object.DestroyImmediate(definition);
-                Object.DestroyImmediate(controllerObject);
-            }
-        }
-
-        [Test]
-        public void DestroyedPlacedTrap_ReleasesOccupiedCellForReplacement()
-        {
-            var controllerObject = new GameObject("PlacementController");
-            var controller = controllerObject.AddComponent<WorldPlaceablePlacementController>();
+            BindTestFloor(controller);
             var definition = CreateBearTrapDefinition();
             var position = new Vector2(4f, -2f);
 
@@ -298,6 +331,12 @@ namespace Castlebound.Tests.World.Placement
                 Assert.IsTrue(controller.ConfirmPlacement());
                 Assert.IsFalse(controller.CanPlaceSelectedAt(position), "Placed trap should reserve its occupied cell while alive.");
 
+                controller.LockPlacementTarget(position);
+                Assert.IsFalse(controller.ConfirmPlacement());
+                Assert.IsTrue(controller.IsPlacementActive);
+                Assert.IsTrue(controller.HasLockedTarget, "Rejected placement should keep the locked cell for player correction.");
+                Assert.That(CountPlacedTraps(controllerObject.transform), Is.EqualTo(1));
+
                 var placedTrap = FindPlacedTrap(controllerObject.transform);
                 Assert.NotNull(placedTrap, "Expected placed Bear Trap instance under the placement controller.");
                 var lease = placedTrap.GetComponent<PlaceableOccupancyLease>();
@@ -305,7 +344,8 @@ namespace Castlebound.Tests.World.Placement
                 lease.ReleaseNow();
                 Object.DestroyImmediate(placedTrap.gameObject);
 
-                Assert.IsTrue(controller.CanPlaceSelectedAt(position), "Destroyed trap should release its occupied cell for replacement.");
+                Assert.IsTrue(controller.CanPlaceSelectedAt(position));
+                Assert.IsTrue(controller.ConfirmPlacement(), "The locked cell should accept a replacement trap.");
             }
             finally
             {
@@ -318,16 +358,13 @@ namespace Castlebound.Tests.World.Placement
         [Test]
         public void ConfirmPlacement_RejectsLockedCellInsideCastleRegion()
         {
-            var regionObject = new GameObject("CastleRegion");
-            var region = regionObject.AddComponent<BoxCollider2D>();
-            region.size = new Vector2(4f, 4f);
             var controllerObject = new GameObject("PlacementController");
             var controller = controllerObject.AddComponent<WorldPlaceablePlacementController>();
             var definition = CreateBearTrapDefinition();
 
             try
             {
-                SetPrivateField(controller, "castleRegionCollider", region);
+                BindTestFloor(controller);
 
                 Assert.IsTrue(controller.BeginPlacement(definition));
                 controller.LockPlacementTarget(Vector2.zero);
@@ -347,7 +384,6 @@ namespace Castlebound.Tests.World.Placement
                 Object.DestroyImmediate(definition.Prefab);
                 Object.DestroyImmediate(definition);
                 Object.DestroyImmediate(controllerObject);
-                Object.DestroyImmediate(regionObject);
             }
         }
 
@@ -368,6 +404,7 @@ namespace Castlebound.Tests.World.Placement
 
             try
             {
+                BindTestFloor(controller).offset = new Vector2(-4f, 4f);
                 SetPrivateField(controller, "placementBlockingLayers", (LayerMask)LayerMask.GetMask("Walls", "Barriers"));
 
                 Assert.IsTrue(controller.BeginPlacement(definition));
@@ -508,6 +545,17 @@ namespace Castlebound.Tests.World.Placement
                 Object.DestroyImmediate(controllerObject);
                 Object.DestroyImmediate(playerObject);
             }
+        }
+
+        private static BoxCollider2D BindTestFloor(WorldPlaceablePlacementController controller)
+        {
+            var floor = new GameObject("TestFloor");
+            floor.transform.SetParent(controller.transform);
+            var region = floor.AddComponent<BoxCollider2D>();
+            region.isTrigger = true;
+            region.size = new Vector2(4f, 4f);
+            SetPrivateField(controller, "castleRegionCollider", region);
+            return region;
         }
 
         private static PlaceableObjectDefinition CreateBearTrapDefinition()
