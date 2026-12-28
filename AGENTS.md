@@ -1,50 +1,58 @@
 # AGENTS.md — Castlebound: Siege Eternal (Unity 2D Mobile)
 
-> NOTE:
-> This is a single authoritative agent file.
-> Sections below define workflow rules, design gates, and required templates.
-> Templates are included inline to prevent drift.
+This file governs workflow, approvals and the inline templates. [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) maps system ownership, dependencies, tuning and preferred locations. Read the relevant sections before planning or implementing a change. Use the live project to verify current behavior.
 
 ---
 
 ## Project Conventions
 - Unity 2D only (Rigidbody2D, Collider2D, Physics2D).
-- One class per file.
+- One class per file for new handwritten code. Change generated code through its source asset or generator.
 - PascalCase class names; camelCase variables.
 - Use [SerializeField] for inspector tuning; avoid unnecessary public fields.
-- Respect existing folder structure and repo organization.
+- Place code and assets with the feature that owns the behavior. Use the blueprint to resolve ambiguous locations. Preserve existing Unity asset references and `.meta` GUIDs.
 
 ---
 
 ## Tags & Layers (Contract)
-Tags: Player, Enemy, Wall, Projectile  
-Layers: Player, Enemies, Walls, Environment  
-Do not introduce new tags/layers without asking.
+- Gameplay tags include `Player`, `Enemy`, `Wall`, `Projectile` and `Barrier`.
+- Gameplay layers include `Player`, `Enemies`, `Walls`, `Environment`, `Barriers`, `Gates`, `PlayerBoundary` and `CastleRegion`.
+- Check [TagManager.asset](ProjectSettings/TagManager.asset), the Physics 2D collision matrix and relevant prefab overrides before changing filters. Unity also provides built-in tags and layers.
+- Do not introduce new tags/layers without asking.
+
+---
+
+## Unity Editor access (MCP for Unity)
+
+- When live Unity state matters, prefer the session's native `unityMCP` tools and resources over mouse control or screenshots. Use repository files for source, serialized defaults and diffs. Use visual evidence for appearance, timing and game feel.
+- **Verify the connection.** Discover the tools and resources available in this session. Identify the Castlebound instance for the current workspace before querying scene objects. If multiple Editors are connected, disambiguate by project path. Never guess or switch scenes to make a check pass. Read the active scene path, Play Mode state and unsaved-change status when available.
+- **Prove native access with a live read.** Query a relevant GameObject and its component properties. For a connection check in `MainPrototype`, inspect `CastleFloorTilemap` and `BearTrapPlacementPrototype` and retrieve recent Console errors with `read_console` action `get`. Report actual values and the native calls used. A configured server, health response, direct HTTP call or file inspection alone cannot verify native tool access.
+- **Keep inspection read-only.** Preserve unsaved work. Do not clear the Console, change selection, enter or exit Play Mode, run tests, execute code, refresh assets, save or modify the project during a connection check. MCP availability grants no extra permissions. Follow the normal approval and testing rules for implementation.
+- **Report limits precisely.** Separate live Editor observations, Play Mode results, saved asset data and inferences. If native access is missing or partial, identify the failed step and continue independent checks where useful. Label any fallback explicitly. Never report an unperformed Unity check as passing.
 
 ---
 
 ## Two-Mode Workflow (Spec Gate)
 
 ### DISCUSSION MODE (Default)
-Before ANY code edits, complete the detailed design check internally:
 
-1) Goal
-2) Responsibility split (existing vs new components)
-3) Contracts (interfaces/events/data)
-4) Prefab / Scene contract (components, tags, references)
-5) Test plan (new + regression)
-6) Risks (bloat, coupling, mitigation)
-7) Ownership check (single source of truth; duplicated or synchronized values)
-8) Cleanup boundary (relevant cleanup included; related work explicitly deferred)
+Read-only reviews and investigations may proceed without approval. For those requests, report findings, evidence and uncertainty. Follow the specific trigger workflows below when invoked.
 
-Present only a Short Design Snapshot to the user:
+Before ANY code edits, complete this design check internally. Scale the investigation to the risk of the change.
 
-- Goal: one concise bullet
-- Architecture: responsibility, ownership, and contract impact in one concise bullet
-- Safety: primary risk and scope boundary in one concise bullet
-- Validation: test and regression coverage in one concise bullet
+1. Define the observable goal, acceptance criteria and behavior that must stay unchanged.
+2. Inspect the branch, working diff, relevant blueprint rows, callers, tests and Unity bindings. Preserve user changes and distinguish current experiments from committed behavior.
+3. Trace the decision, state, tuning, execution and presentation to their actual owners. Check interfaces, events, assets, prefab overrides, scene references, tags and layers that affect the result.
+4. Apply the design rules below. Choose what to reuse, consolidate, extract, replace or retire. Identify the proposed home of new code and any changed contract or dependency.
+5. Plan the smallest independently testable steps, regression coverage, relevant cleanup and explicit deferrals. Include coupling, migration and performance risks when applicable.
 
-Keep the detailed design check available for execution, but do not make the user read it unless they request the expanded version.
+Present only a Short Design Snapshot with one concise bullet per item.
+
+- **Goal** — observable outcome.
+- **Architecture** — current owner, proposed change or home, and any transfer of responsibility or contract change.
+- **Safety** — main risk, scope boundary and any material cleanup or deferral.
+- **Validation** — how to demonstrate the outcome and protect existing behavior.
+
+Provide the expanded design only on request. Surface a material tradeoff in the relevant bullet.
 
 Then STOP and wait for:
 `LOCKED: Yes` or `Approved`
@@ -55,30 +63,35 @@ No code before approval.
 
 ### IMPLEMENTATION MODE (Only after LOCKED / Approved)
 - Perform exactly ONE logical unit of behavior per step.
-- Scope is defined by the Design Snapshot, not a file count.
+- The approved snapshot defines scope. Resolve routine choices within it without another approval round. If new evidence requires a material change to behavior, system ownership, shared contracts or migration scope, present a revised snapshot and wait for approval before that expansion.
 - Keep changes small, reversible, and independently testable.
-- Keep tests green.
+- Follow the TDD rules below. Keep existing tests green and finish each step with its relevant checks.
+- Update the relevant section of [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) when an approved change alters a durable boundary, owner, shared contract or tuning source. Leave it alone for routine changes within a boundary.
 - Show only the changed slice of code by default.
 
 ---
 
-## Modular Design Guardrails (Anti-God-Script)
-- Prefer composition over expansion.
-- Controllers orchestrate; they do not own every responsibility.
-- New responsibility ⇒ new component.
-- If a file trends large (~250–350+ lines), propose extraction early.
-- Avoid tight coupling; prefer interfaces/events.
+## Design rules
 
-### Incremental Architecture Hygiene
-- Leave the touched area at least as clear as it was before the change.
-- Clean up coupling when it directly affects the current behavior, testability, or tuning.
-- Keep cleanup scoped to the active responsibility boundary; do not expand into unrelated systems.
-- When multiple components control the same behavior or tuning value, identify one authoritative owner and make other components consume that contract.
-- Prefer behavior-oriented parameters (for example, melee engagement distance or turn speed) over implementation-oriented values that must be manually synchronized.
-- Separate decision-making, state, execution, and presentation when a touched component currently owns several of them.
-- Do not add another responsibility to a controller already near or above 300 lines without proposing an extraction.
-- If safe cleanup would materially expand the active issue, document the coupling, add relevant regression coverage, and create or recommend a focused follow-up issue.
-- Do not perform speculative rewrites. Preserve working behavior through small, independently testable steps.
+### Diagnose defects before changing behavior
+
+- Reproduce the failure when possible. Record the scenario, expected outcome, observed result and relevant revision or local changes. Treat historical captures as evidence for their recorded version.
+- Find the earliest stage where the actual output departs from the expected one. Distinguish observations from hypotheses. If uncertain, choose the smallest test or measurement that distinguishes the plausible causes. Report any reproduction limits.
+- Correct the responsible stage. Avoid speculative fixes, extra smoothing, fallback logic or tuning values used to hide an unexplained failure. Compare the same scenario before and after.
+
+### Decide where responsibility belongs
+
+- **Reuse or consolidate first.** Extend an existing owner for a cohesive change. If multiple paths write the same state or tune the same behavior, choose one authority and make consumers use its contract. Prefer gameplay terms such as engagement distance.
+- **Justify each new type.** Identify its consumer and independent responsibility. A small local calculation can stay a method. Prefer plain C# for independent rules or state. Add a MonoBehaviour when it needs Unity lifecycle, scene identity or component wiring. Use ScriptableObjects for shared authored data where appropriate.
+- **Keep controllers focused.** Coordinate decisions, execution and presentation through clear inputs and outputs. Use direct calls for known recipients, interfaces for genuine substitution and events for independent listeners. Avoid pass-through layers and duplicate managers.
+- **Check size and cohesion.** At roughly 250–350 handwritten lines, or earlier when responsibilities mix, review the proposed result. A local fix may stay local. For a new responsibility in a controller near or above 300 lines, use a better owner or include extraction in the snapshot. If neither is safe, explain the exception and obtain explicit approval for it. Never split a cohesive file solely to meet a line count.
+- **Choose a home deliberately.** Use the feature's preferred location for new work. If no feature fits, propose a specific home in the snapshot. Avoid growing catch-all folders. A folder cleanup, assembly split or broad rewrite needs its own approved scope.
+
+### Replace and retire safely
+
+- Identify the replaced paths, settings, bindings, diagnostics and tests. Check callers, serialized references, Unity events, scenes, prefabs and runtime registration before declaring anything unused.
+- Remove confirmed obsolete pieces within the approved boundary. Preserve the behavior covered by useful tests. For intentional experiments, record what is active, how to restore the alternative and what evidence will settle the choice.
+- If cleanup would expand scope, protect the current behavior with relevant regression coverage and recommend a focused follow-up. Leave unrelated systems and user work untouched.
 
 ---
 
@@ -88,16 +101,28 @@ No code before approval.
 - PlayMode tests for smoke/critical paths.
 - If touching Player / Enemy / Wall / Waves / Damage:
   - Add 1 regression guard test.
+- Demonstrate the original failure or missing behavior before the fix where feasible. Prefer observable results and reusable fixtures. Reserve reflection and debug-only hooks for contracts that cannot reasonably be exercised through normal entry points.
+- Use focused checks while iterating. Preserve full-suite pre-push checks and the close-out rules below. Report failures, blocked runs and checks not run accurately.
+- For visible or performance-sensitive behavior, separate functional, visual and performance evidence. Use production prefabs and representative conditions where relevant. For movement, measure unexplained pauses including zero-command ticks, distinguish intentional holds and locks, and compare actual travel with presentation. Arrival alone cannot establish smoothness.
 
 Test paths:
 - EditMode: `Assets/_Project/_Tests/EditMode/<Feature>/...Tests.cs`
 - PlayMode: `Assets/_Project/_Tests/PlayMode/<Feature>/...PlayTests.cs`
+
+## Final review (required after implementation)
+
+Inspect the actual diff, including new files, against the approved snapshot before reporting completion.
+
+1. Verify the observable outcome and regressions. Could the original defect still pass the new test? Check relevant Unity references, assets and runtime wiring.
+2. Check ownership, dependency direction, file placement, controller growth, redundant types, duplicated tuning, obsolete paths and any required blueprint update.
+3. Correct in-scope issues and rerun affected checks. Report the result, evidence, exceptions and meaningful follow-ups concisely. Keep this audit internal unless details are requested. It adds no routine approval gate.
 
 ---
 
 ## TEST_LOG.md (Required)
 
 ### Rules
+- Use [Docs/TEST_LOG.md](Docs/TEST_LOG.md) for new test entries. Leave the historical root log unchanged.
 - Newest entries first.
 - Use the exact structure below.
 - Summary = bullets only.
@@ -135,7 +160,7 @@ Test paths:
 - Do NOT invent issue or PR numbers.
 - Use TBD or N/A instead of leaving blanks.
 - Infer milestone from current active work context.
-- Infer labels from CONTRIBUTING.md label definitions.
+- Infer labels from the table below. Use CONTRIBUTING.md for context where consistent. The inline list governs exact label names.
 - If milestone or labels are ambiguous, ask one clarifying question first.
 
 ### Labels (Use Exactly As Listed)
@@ -390,6 +415,6 @@ When the user types `task refresh`, output this list — clean and scannable, no
 
 ## Core Philosophy (Always On)
 - Structure before code.
-- Small components over bloated scripts.
+- One clear owner per behavior, with as few moving parts as the feature needs.
 - Prevent large refactors through early design clarity.
 - Favor clarity, safety, and intent over cleverness.
