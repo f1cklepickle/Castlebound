@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-12-28 - refactor/placement-painted-floor-boundary
+
+### Summary
+- Reproduced the polygon binding, a valid preview with no floor assigned and an allowed trap on newly painted floor before the fix.
+- Bound placement to the tracker's painted floor trigger and retired the separate polygon, detector, region searches and default surface.
+- Verified the outside-only trap, snapping, blockers, occupancy and release on the updated branch.
+
+### New or Updated Tests
+**EditMode**
+- BearTrapPlacementPrototypeTests — require exact scene collider identity, reject missing or disabled geometry in preview and confirmation, check empty geometry and consolidate occupancy and replacement coverage.
+- CastleFloorRegionContractTests — consolidate the floor and tracker checks into one scene-scoped trigger contract.
+
+**PlayMode**
+- CastleTilemapRuntimeContractsPlayTests — paint and remove a floor module away from blockers, then verify the locked preview, confirmation, occupancy and release after trap destruction.
+
+### Notes
+- Unity 2022.3.62f2 via native MCP on base `afe93f2`. Full EditMode 1,284/1,284 and PlayMode 178/178 passed with zero skips. Controller-driven checks did not exercise device touch input.
+
 ## 2026-12-07 - refactor/ai-movement-decision-slice3
 
 ### Summary

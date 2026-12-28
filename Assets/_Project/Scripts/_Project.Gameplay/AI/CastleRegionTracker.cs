@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Castlebound.Gameplay.AI
 {
     /// <summary>
-    /// Tracks which actors are inside the castle polygon region.
+    /// Tracks actors overlapping the castle floor trigger.
     /// </summary>
     public class CastleRegionTracker : MonoBehaviour
     {

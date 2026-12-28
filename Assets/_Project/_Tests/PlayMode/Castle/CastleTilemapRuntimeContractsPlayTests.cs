@@ -2,11 +2,13 @@ using System.Collections;
 using Castlebound.Gameplay.AI;
 using Castlebound.Gameplay.Castle;
 using Castlebound.Gameplay.Spawning;
+using Castlebound.Gameplay.World.Placement;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.Tilemaps;
+using UnityEngine.UI;
 
 namespace Castlebound.Tests.PlayMode.Castle
 {
@@ -51,6 +53,79 @@ namespace Castlebound.Tests.PlayMode.Castle
 
             var tracker = floor.GetComponent<CastleRegionTracker>();
             Assert.NotNull(tracker, "CastleRegionTracker must live on CastleFloorTilemap region source.");
+        }
+
+        [UnityTest]
+        public IEnumerator MainPrototype_TrapPreviewAndConfirmationFollowPaintedFloor()
+        {
+            yield return LoadMainPrototype();
+
+            var floor = FindByName<Tilemap>(FloorTilemapName);
+            var collider = floor.GetComponent<TilemapCollider2D>();
+            var tracker = floor.GetComponent<CastleRegionTracker>();
+            var controller = FindByName<WorldPlaceablePlacementController>("BearTrapPlacementPrototype");
+            var preview = FindByName<SpriteRenderer>("BearTrapPlacementPreview");
+            var confirm = FindByName<Button>("BearTrapConfirmButton");
+
+            // The historical probe at (10, 4) is blocked by a wall. Move one module farther out.
+            var cell = new Vector3Int(12, 4, 0);
+            var anchor = new Vector2(13, 4);
+            var module = floor.GetTile(new Vector3Int(3, 4, 0));
+            Assert.NotNull(module);
+            Assert.IsFalse(floor.HasTile(cell));
+            int blockers = LayerMask.GetMask("Walls", "Barriers");
+            Assert.IsNull(Physics2D.OverlapPoint(anchor, blockers));
+            Assert.IsFalse(tracker.ContainsPosition(anchor));
+            Assert.IsTrue(controller.BeginPlacement(controller.DefaultPlaceable));
+
+            var inside = new Vector2(4, 4);
+            Assert.IsNull(Physics2D.OverlapPoint(inside, blockers));
+            Assert.IsTrue(tracker.ContainsPosition(inside));
+            controller.LockPlacementTarget(inside);
+            var invalidColor = preview.color;
+            Assert.IsFalse(confirm.interactable);
+            Assert.IsFalse(controller.ConfirmPlacement());
+
+            controller.LockPlacementTarget(anchor);
+            Assert.IsTrue(confirm.interactable);
+            Assert.AreEqual(anchor, (Vector2)preview.transform.position);
+            var validColor = preview.color;
+            Assert.AreNotEqual(invalidColor, validColor);
+            try
+            {
+                floor.SetTile(cell, module);
+                collider.ProcessTilemapChanges();
+                Physics2D.SyncTransforms();
+                yield return null;
+
+                Assert.IsTrue(tracker.ContainsPosition(anchor));
+                Assert.IsFalse(controller.CanPlaceSelectedAt(anchor), "Painted ground must reject an outside-only trap.");
+                Assert.IsFalse(confirm.interactable);
+                Assert.AreEqual(invalidColor, preview.color);
+                Assert.IsFalse(controller.ConfirmPlacement());
+            }
+            finally
+            {
+                floor.SetTile(cell, null);
+                collider.ProcessTilemapChanges();
+                Physics2D.SyncTransforms();
+            }
+
+            yield return null;
+            Assert.IsFalse(tracker.ContainsPosition(anchor));
+            Assert.AreEqual(validColor, preview.color);
+            Assert.IsTrue(confirm.interactable);
+            Assert.IsTrue(controller.ConfirmPlacement());
+            controller.LockPlacementTarget(anchor);
+            Assert.IsFalse(confirm.interactable, "The placed trap now occupies the anchor.");
+            Assert.AreEqual(invalidColor, preview.color);
+            Assert.IsFalse(controller.ConfirmPlacement());
+            Object.Destroy(controller.GetComponentInChildren<PlaceableOccupancyLease>().gameObject);
+            yield return null;
+            Assert.IsTrue(controller.CanPlaceSelectedAt(anchor));
+            Assert.IsTrue(confirm.interactable);
+            Assert.AreEqual(validColor, preview.color);
+            controller.CancelPlacement();
         }
 
         [UnityTest]
