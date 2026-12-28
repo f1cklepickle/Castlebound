@@ -748,7 +748,7 @@
 
 ### New or Updated Tests
 **EditMode**
-- EnemyChaseApproachTargetTests — updated extended-range corridor expectations; added 4.5-unit center-boundary coverage using a large footprint and distant off-route/rear/endpoint exclusions.
+- EnemyChaseApproachTargetTests â€” updated extended-range corridor expectations; added 4.5-unit center-boundary coverage using a large footprint and distant off-route/rear/endpoint exclusions.
 
 **PlayMode**
 - N/A
@@ -767,10 +767,10 @@
 
 ### New or Updated Tests
 **EditMode**
-- EnemyChaseApproachTargetTests — added 16 cases across five methods covering early detection/range boundary, corridor and engagement exclusions, waypoint length, side/tangent isolation, release hysteresis and runtime blocker eligibility.
+- EnemyChaseApproachTargetTests â€” added 16 cases across five methods covering early detection/range boundary, corridor and engagement exclusions, waypoint length, side/tangent isolation, release hysteresis and runtime blocker eligibility.
 
 **PlayMode**
-- EnemyChaseApproachTargetPlayTests.SameDirectionArrivals_SplitBeforeOldNeighborRange — added observed divergence of two arrivals while the front blocker remains beyond 1.5 units, with speed and footprint guards.
+- EnemyChaseApproachTargetPlayTests.SameDirectionArrivals_SplitBeforeOldNeighborRange â€” added observed divergence of two arrivals while the front blocker remains beyond 1.5 units, with speed and footprint guards.
 
 ### Notes
 - Unity, EditMode and PlayMode were not run, as requested. Tests were authored before the implementation; red/green execution and MainPrototype validation remain with the user.
