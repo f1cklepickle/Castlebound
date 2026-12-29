@@ -10,110 +10,60 @@ namespace Castlebound.Tests.Gate
     {
         [UnityTest]
         public IEnumerator Repair_WhenEnemyIsExpelled_ReconcilesRegionAndRetargetsBarrier()
-        {
-            var regionObject = new GameObject("CastleRegion");
-            var region = regionObject.AddComponent<CastleRegionTracker>();
-            region.Debug_ForceInstanceForTests();
-            region.Debug_SetPlayerInsideForTests(true);
-
-            var playerObject = new GameObject("Player");
-            playerObject.tag = "Player";
-
-            var barrierObject = new GameObject("Barrier");
-            var barrierCollider = barrierObject.AddComponent<BoxCollider2D>();
-            barrierCollider.size = new Vector2(2f, 2f);
-            barrierObject.AddComponent<SpriteRenderer>();
-
-            var anchorObject = new GameObject("ApproachAnchor");
-            anchorObject.transform.position = new Vector2(2f, 0f);
-            var hold = barrierObject.AddComponent<EnemyBarrierHoldBehavior>();
-            hold.Debug_SetAnchor(anchorObject.transform);
-
-            var barrierHealth = barrierObject.AddComponent<BarrierHealth>();
-            barrierHealth.TakeDamage(barrierHealth.MaxHealth);
-
-            var enemyObject = new GameObject("Enemy");
-            enemyObject.tag = "Enemy";
-            enemyObject.layer = LayerMask.NameToLayer("Enemies");
-            var body = enemyObject.AddComponent<Rigidbody2D>();
-            body.gravityScale = 0f;
-            var enemyCollider = enemyObject.AddComponent<CircleCollider2D>();
-            enemyCollider.radius = 0.4f;
-            var controller = enemyObject.AddComponent<EnemyController2D>();
-            controller.Debug_SetupRefs(playerObject.transform, barrierObject.transform);
-            var regionState = enemyObject.AddComponent<EnemyRegionState>();
-            regionState.Debug_EnsureBound();
-
-            region.Debug_SetEnemyInsideForTests(controller, true);
-            enemyObject.transform.position = new Vector2(1.2f, 0f);
-            Physics2D.SyncTransforms();
-
-            Assert.IsTrue(regionState.EnemyInside, "Precondition: enemy should be recorded inside.");
-            Assert.AreSame(
-                playerObject.transform,
-                controller.Debug_SelectTarget(playerInside: true, enemyInside: true),
-                "Precondition: an inside enemy should target the player.");
-
-            barrierHealth.Repair();
-            yield return new WaitForFixedUpdate();
-
-            Assert.IsFalse(regionState.EnemyInside, "An enemy expelled by repair must be reconciled outside.");
-            Assert.AreSame(
-                barrierObject.transform,
-                controller.Target,
-                "The expelled enemy should reacquire its repaired home barrier.");
-
-            Object.Destroy(enemyObject);
-            Object.Destroy(barrierObject);
-            Object.Destroy(anchorObject);
-            Object.Destroy(playerObject);
-            Object.Destroy(regionObject);
-        }
+            => CheckExpulsion(true);
 
         [UnityTest]
         public IEnumerator RepairExpulsion_WhenEnemyWasNeverRegisteredInside_StillRetargetsBarrier()
+            => CheckExpulsion(false);
+
+        private static IEnumerator CheckExpulsion(bool registeredInside)
         {
-            var regionObject = new GameObject("CastleRegion");
-            var region = regionObject.AddComponent<CastleRegionTracker>();
-            region.Debug_ForceInstanceForTests();
-            region.Debug_SetPlayerInsideForTests(true);
+            var root = new GameObject("CastleRegion");
+            var player = new GameObject("Player") { tag = "Player" };
+            var gate = new GameObject("Barrier", typeof(BoxCollider2D), typeof(SpriteRenderer));
+            var enemy = new GameObject("Enemy") { tag = "Enemy", layer = LayerMask.NameToLayer("Enemies") };
+            try
+            {
+                var region = root.AddComponent<CastleRegionTracker>();
+                region.Debug_SetPlayerInsideForTests(true);
+                var anchor = new GameObject("ApproachAnchor").transform;
+                anchor.SetParent(gate.transform);
+                anchor.position = Vector2.right;
+                gate.AddComponent<EnemyBarrierHoldBehavior>().Debug_SetAnchor(anchor);
+                var health = gate.AddComponent<BarrierHealth>();
+                health.TakeDamage(health.MaxHealth);
 
-            var playerObject = new GameObject("Player");
-            playerObject.tag = "Player";
-
-            var barrierObject = new GameObject("Barrier");
-            var barrierHealth = barrierObject.AddComponent<BarrierHealth>();
-            barrierHealth.TakeDamage(barrierHealth.MaxHealth);
-
-            var enemyObject = new GameObject("Enemy");
-            enemyObject.tag = "Enemy";
-            var body = enemyObject.AddComponent<Rigidbody2D>();
-            body.gravityScale = 0f;
-            var controller = enemyObject.AddComponent<EnemyController2D>();
-            controller.Debug_SetupRefs(playerObject.transform, barrierObject.transform);
-            var regionState = enemyObject.AddComponent<EnemyRegionState>();
-            regionState.Debug_EnsureBound();
-
-            Assert.IsFalse(region.EnemyInside(controller),
-                "Precondition: the partially advanced enemy was never registered inside.");
-            Assert.AreSame(
-                playerObject.transform,
-                controller.Debug_SelectTarget(playerInside: true, enemyInside: false),
-                "Precondition: the enemy committed through the nearby broken barrier toward the player.");
-
-            barrierHealth.Repair();
-            region.ReconcileEnemyOutsideAfterBarrierRepair(controller);
-            yield return new WaitForFixedUpdate();
-
-            Assert.IsFalse(regionState.EnemyInside,
-                "Repair reconciliation must keep an unregistered expelled enemy outside.");
-            Assert.AreSame(barrierObject.transform, controller.Target,
-                "The expelled outside enemy must target the repaired barrier instead of retaining the player.");
-
-            Object.Destroy(enemyObject);
-            Object.Destroy(barrierObject);
-            Object.Destroy(playerObject);
-            Object.Destroy(regionObject);
+                var body = enemy.AddComponent<Rigidbody2D>();
+                body.gravityScale = 0;
+                body.position = new Vector2(0.5f, 0f);
+                enemy.AddComponent<CircleCollider2D>().radius = 0.4f;
+                var controller = enemy.AddComponent<EnemyController2D>();
+                var state = enemy.AddComponent<EnemyRegionState>();
+                controller.Debug_SetupRefs(player.transform, gate.transform);
+                if (registeredInside)
+                    region.Debug_SetEnemyInsideForTests(controller, true);
+                int exits = 0;
+                region.OnEnemyExited += actor => { if (actor == controller) exits++; };
+                Physics2D.SyncTransforms();
+                // Consume Start's initial retarget before testing repair invalidation.
+                yield return null;
+                Assert.AreEqual(registeredInside, state.EnemyInside);
+                Assert.AreSame(player.transform, controller.Debug_SelectTarget(state.PlayerInside, state.EnemyInside));
+                Assert.IsTrue(health.Repair());
+                Assert.Greater(body.position.x, 0.89f, "The real repair overlap must expel the enemy.");
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(region.EnemyInside(controller));
+                Assert.IsFalse(state.EnemyInside);
+                Assert.AreSame(gate.transform, controller.Target);
+                Assert.AreEqual(registeredInside ? 1 : 0, exits);
+            }
+            finally
+            {
+                Object.DestroyImmediate(enemy);
+                Object.DestroyImmediate(gate);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(root);
+            }
         }
     }
 }

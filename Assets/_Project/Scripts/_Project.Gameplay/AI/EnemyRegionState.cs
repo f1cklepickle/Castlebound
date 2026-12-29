@@ -5,8 +5,6 @@ namespace Castlebound.Gameplay.AI
     [RequireComponent(typeof(EnemyController2D))]
     public class EnemyRegionState : MonoBehaviour
     {
-        [SerializeField] private CastleRegionTracker regionOverride;
-
         public bool EnemyInside => enemyInside;
         public bool PlayerInside => playerInside;
 
@@ -16,122 +14,82 @@ namespace Castlebound.Gameplay.AI
         CastleRegionTracker region;
         static bool missingRegionWarningLogged;
 
-        bool isBound;
-
-        void Awake()
-        {
-            controller = GetComponent<EnemyController2D>();
-            CastleRegionTracker.InstanceReady += HandleRegionReady;
-            BindRegion();
-        }
-
         void OnEnable()
         {
-            CastleRegionTracker.InstanceReady += HandleRegionReady;
-            BindRegion();
+            CastleRegionTracker.InstanceChanged += BindRegion;
+            BindCurrentRegion();
+        }
+
+        void BindCurrentRegion()
+        {
+            controller = GetComponent<EnemyController2D>();
+            var current = CastleRegionTracker.Instance;
+            if (current == null && !missingRegionWarningLogged)
+            {
+                Debug.LogWarning("[EnemyRegionState] CastleRegionTracker.Instance is missing; treating enemy/player as outside.", this);
+                missingRegionWarningLogged = true;
+            }
+            BindRegion(current);
         }
 
         void OnDisable()
         {
-            CastleRegionTracker.InstanceReady -= HandleRegionReady;
+            CastleRegionTracker.InstanceChanged -= BindRegion;
             UnbindRegion();
         }
 
-        void OnDestroy()
+        void BindRegion(CastleRegionTracker tracker)
         {
-            CastleRegionTracker.InstanceReady -= HandleRegionReady;
-        }
-
-        void BindRegion()
-        {
-            if (isBound)
+            UnbindRegion();
+            region = tracker;
+            if (region != null)
             {
-                return;
+                region.OnEnemyEntered += HandleEnemyEntered;
+                region.OnEnemyExited += HandleEnemyExited;
+                region.OnPlayerEntered += HandlePlayerEntered;
+                region.OnPlayerExited += HandlePlayerExited;
             }
 
-            if (controller == null)
-            {
-                controller = GetComponent<EnemyController2D>();
-            }
-
-            region = regionOverride != null ? regionOverride : CastleRegionTracker.Instance;
-            if (region == null)
-            {
-                if (!missingRegionWarningLogged)
-                {
-                    Debug.LogWarning("[EnemyRegionState] CastleRegionTracker.Instance is missing; treating enemy/player as outside.", this);
-                    missingRegionWarningLogged = true;
-                }
-
-                enemyInside = false;
-                playerInside = false;
-                return;
-            }
-
-            region.OnEnemyEntered += HandleEnemyEntered;
-            region.OnEnemyExited += HandleEnemyExited;
-            region.OnPlayerEntered += HandlePlayerEntered;
-            region.OnPlayerExited += HandlePlayerExited;
-            isBound = true;
-
-            playerInside = region.PlayerInside;
-            enemyInside = controller != null && region.EnemyInside(controller);
+            UpdateMembership(region != null && region.EnemyInside(controller),
+                region != null && region.PlayerInside);
         }
 
         void UnbindRegion()
         {
-            if (region == null)
+            if (region != null)
             {
-                return;
+                region.OnEnemyEntered -= HandleEnemyEntered;
+                region.OnEnemyExited -= HandleEnemyExited;
+                region.OnPlayerEntered -= HandlePlayerEntered;
+                region.OnPlayerExited -= HandlePlayerExited;
             }
-
-            region.OnEnemyEntered -= HandleEnemyEntered;
-            region.OnEnemyExited -= HandleEnemyExited;
-            region.OnPlayerEntered -= HandlePlayerEntered;
-            region.OnPlayerExited -= HandlePlayerExited;
             region = null;
-            isBound = false;
+        }
+
+        void UpdateMembership(bool inside, bool playerIsInside)
+        {
+            if (enemyInside == inside && playerInside == playerIsInside)
+                return;
+
+            enemyInside = inside;
+            playerInside = playerIsInside;
+            controller.RequestTargetRefresh();
         }
 
         void HandleEnemyEntered(EnemyController2D enemy)
         {
             if (enemy == controller)
-            {
-                enemyInside = true;
-                controller?.RequestTargetRefresh();
-            }
+                UpdateMembership(true, playerInside);
         }
 
         void HandleEnemyExited(EnemyController2D enemy)
         {
             if (enemy == controller)
-            {
-                enemyInside = false;
-                controller?.RequestTargetRefresh();
-            }
+                UpdateMembership(false, playerInside);
         }
 
-        void HandlePlayerEntered()
-        {
-            playerInside = true;
-            controller?.RequestTargetRefresh();
-        }
-
-        void HandlePlayerExited()
-        {
-            playerInside = false;
-            controller?.RequestTargetRefresh();
-        }
-
-        void HandleRegionReady()
-        {
-            if (this == null)
-            {
-                return;
-            }
-
-            BindRegion();
-        }
+        void HandlePlayerEntered() => UpdateMembership(enemyInside, true);
+        void HandlePlayerExited() => UpdateMembership(enemyInside, false);
 
 #if UNITY_EDITOR
         public static void Debug_ResetMissingRegionWarning()
@@ -139,10 +97,7 @@ namespace Castlebound.Gameplay.AI
             missingRegionWarningLogged = false;
         }
 
-        public void Debug_EnsureBound()
-        {
-            BindRegion();
-        }
+        public void Debug_EnsureBound() => BindCurrentRegion();
 #endif
     }
 }

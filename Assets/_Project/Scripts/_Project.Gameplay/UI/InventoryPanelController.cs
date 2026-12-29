@@ -21,7 +21,6 @@ namespace Castlebound.Gameplay.UI
         [SerializeField] private InventoryStateComponent activeInventorySource;
         [SerializeField] private CastleInventoryStateComponent castleInventorySource;
         [SerializeField] private EnemySpawnerRunner waveRunner;
-        [SerializeField] private CastleRegionTracker castleRegionTracker;
         [SerializeField] private InventoryContextMenuController contextMenu;
         [SerializeField] private BackpackWeaponEquipController equipController;
         [SerializeField] private BackpackItemDropController dropController;
@@ -35,7 +34,7 @@ namespace Castlebound.Gameplay.UI
         private RectTransform tabRoot;
         private InventoryPanelTab activeTab = InventoryPanelTab.Backpack;
         private bool contextMenuHooked;
-        private bool castleRegionHooked;
+        private CastleRegionTracker castleRegionTracker;
         private string shopFeedbackMessage;
 
         public bool IsOpen => panelRoot != null && panelRoot.gameObject.activeSelf;
@@ -129,16 +128,11 @@ namespace Castlebound.Gameplay.UI
 
         public void SetCastleRegionTracker(CastleRegionTracker tracker)
         {
-            if (castleRegionTracker == tracker)
-            {
+            if (!isActiveAndEnabled || tracker != CastleRegionTracker.Instance)
                 return;
-            }
 
-            UnhookCastleRegionTracker();
-            castleRegionTracker = tracker;
-            HookCastleRegionTracker();
-            UpdateContextMenuAccessContext();
-            HandleShopAccessChanged();
+            BindCastleRegionTracker(tracker);
+            OnCastlePlayerRegionChanged();
         }
 
         public void SetWeaponDefinitionResolver(IWeaponDefinitionResolver resolver)
@@ -221,11 +215,6 @@ namespace Castlebound.Gameplay.UI
                 waveRunner = FindObjectOfType<EnemySpawnerRunner>();
             }
 
-            if (castleRegionTracker == null)
-            {
-                castleRegionTracker = CastleRegionTracker.Instance;
-            }
-
             backpack = backpackSource != null ? backpackSource.State : null;
             vault = castleInventorySource != null ? castleInventorySource.State : null;
             phaseTracker = waveRunner != null ? waveRunner.PhaseTracker : phaseTracker;
@@ -237,9 +226,8 @@ namespace Castlebound.Gameplay.UI
             HookBackpack();
             HookVault();
             HookPhaseTracker();
-            HookCastleRegionTracker();
-            CastleRegionTracker.InstanceReady -= OnCastleRegionInstanceReady;
-            CastleRegionTracker.InstanceReady += OnCastleRegionInstanceReady;
+            CastleRegionTracker.InstanceChanged += SetCastleRegionTracker;
+            BindCastleRegionTracker(CastleRegionTracker.Instance);
         }
 
         private void UnhookSources()
@@ -247,8 +235,8 @@ namespace Castlebound.Gameplay.UI
             UnhookBackpack();
             UnhookVault();
             UnhookPhaseTracker();
-            UnhookCastleRegionTracker();
-            CastleRegionTracker.InstanceReady -= OnCastleRegionInstanceReady;
+            CastleRegionTracker.InstanceChanged -= SetCastleRegionTracker;
+            BindCastleRegionTracker(null);
         }
 
         private void HookBackpack()
@@ -305,39 +293,21 @@ namespace Castlebound.Gameplay.UI
             Refresh();
         }
 
-        private void OnCastleRegionInstanceReady()
+        private void BindCastleRegionTracker(CastleRegionTracker tracker)
         {
             if (castleRegionTracker != null)
             {
-                return;
+                castleRegionTracker.OnPlayerEntered -= OnCastlePlayerRegionChanged;
+                castleRegionTracker.OnPlayerExited -= OnCastlePlayerRegionChanged;
             }
 
-            SetCastleRegionTracker(CastleRegionTracker.Instance);
-        }
-
-        private void HookCastleRegionTracker()
-        {
-            if (castleRegionHooked || castleRegionTracker == null)
+            castleRegionTracker = tracker;
+            if (tracker != null)
             {
-                return;
+                tracker.OnPlayerEntered += OnCastlePlayerRegionChanged;
+                tracker.OnPlayerExited += OnCastlePlayerRegionChanged;
             }
-
-            castleRegionTracker.OnPlayerEntered += OnCastlePlayerRegionChanged;
-            castleRegionTracker.OnPlayerExited += OnCastlePlayerRegionChanged;
-            castleRegionHooked = true;
-        }
-
-        private void UnhookCastleRegionTracker()
-        {
-            if (!castleRegionHooked || castleRegionTracker == null)
-            {
-                castleRegionHooked = false;
-                return;
-            }
-
-            castleRegionTracker.OnPlayerEntered -= OnCastlePlayerRegionChanged;
-            castleRegionTracker.OnPlayerExited -= OnCastlePlayerRegionChanged;
-            castleRegionHooked = false;
+            UpdateContextMenuAccessContext();
         }
 
         private void OnCastlePlayerRegionChanged()

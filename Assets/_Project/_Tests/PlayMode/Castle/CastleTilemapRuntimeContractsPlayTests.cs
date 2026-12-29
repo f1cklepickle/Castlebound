@@ -56,6 +56,97 @@ namespace Castlebound.Tests.PlayMode.Castle
         }
 
         [UnityTest]
+        public IEnumerator MainPrototype_PaintedFloorTracksCrossingsSeamsAndActorRemoval()
+        {
+            yield return LoadMainPrototype();
+            var floor = FindByName<Tilemap>(FloorTilemapName);
+            var tracker = floor.GetComponent<CastleRegionTracker>();
+            var collider = floor.GetComponent<TilemapCollider2D>();
+            var player = GameObject.FindGameObjectWithTag("Player");
+            var playerController = player.GetComponent<PlayerController>();
+            var playerBody = player.GetComponent<Rigidbody2D>();
+            var start = playerBody.position;
+            var module = floor.GetTile(new Vector3Int(3, 4, 0));
+            var first = new Vector3Int(12, 4, 0);
+            var second = first + Vector3Int.right * 3;
+            Assert.IsFalse(floor.HasTile(first) || floor.HasTile(second));
+            var center = (Vector2)floor.GetCellCenterWorld(first);
+            var outside = center + Vector2.up * 4;
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Prefabs/Enemy_Goblin_Melee.prefab");
+            var enemy = Object.Instantiate(prefab, outside + Vector2.right * 3, Quaternion.identity);
+            var controller = enemy.GetComponent<EnemyController2D>();
+            var enemyBody = enemy.GetComponent<Rigidbody2D>();
+            int playerEntries = 0, playerExits = 0, enemyEntries = 0, enemyExits = 0;
+            void EnterPlayer() => playerEntries++;
+            void ExitPlayer() => playerExits++;
+            void EnterEnemy(EnemyController2D actor) { if (actor == controller) enemyEntries++; }
+            void ExitEnemy(EnemyController2D actor) { if (actor == controller) enemyExits++; }
+            try
+            {
+                playerController.enabled = false;
+                controller.enabled = false;
+                enemy.GetComponent<EnemyAttack>().enabled = false;
+                playerBody.position = outside;
+                floor.SetTile(first, module);
+                floor.SetTile(second, module);
+                collider.ProcessTilemapChanges();
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(tracker.PlayerInside || tracker.EnemyInside(controller));
+                tracker.OnPlayerEntered += EnterPlayer;
+                tracker.OnPlayerExited += ExitPlayer;
+                tracker.OnEnemyEntered += EnterEnemy;
+                tracker.OnEnemyExited += ExitEnemy;
+
+                // Follow parallel paths across the seam, keeping the two bodies apart.
+                foreach (float x in new[] { 0f, 1f, 1.5f, 2f, 3f })
+                {
+                    playerBody.position = center + new Vector2(x, -1f);
+                    enemyBody.position = center + new Vector2(x, 1f);
+                    yield return new WaitForFixedUpdate();
+                    Assert.IsTrue(tracker.PlayerInside && tracker.EnemyInside(controller));
+                    Assert.AreEqual((1, 0, 1, 0), (playerEntries, playerExits, enemyEntries, enemyExits),
+                        $"Internal module seam changed membership at offset {x}.");
+                }
+
+                playerBody.position = outside;
+                enemyBody.position = outside + Vector2.right * 3;
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(tracker.PlayerInside || tracker.EnemyInside(controller));
+                Assert.AreEqual((1, 1, 1, 1), (playerEntries, playerExits, enemyEntries, enemyExits));
+
+                playerBody.position = center;
+                enemyBody.position = center + Vector2.right * 3;
+                yield return new WaitForFixedUpdate();
+                Assert.IsTrue(tracker.PlayerInside && tracker.EnemyInside(controller));
+                player.SetActive(false);
+                Object.Destroy(enemy);
+                yield return null;
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(tracker.PlayerInside || tracker.EnemyInside(controller));
+                Assert.AreEqual((2, 2, 2, 2), (playerEntries, playerExits, enemyEntries, enemyExits));
+                player.SetActive(true);
+                yield return new WaitForFixedUpdate();
+                Assert.IsTrue(tracker.PlayerInside);
+                Assert.AreEqual((3, 2), (playerEntries, playerExits));
+            }
+            finally
+            {
+                tracker.OnPlayerEntered -= EnterPlayer;
+                tracker.OnPlayerExited -= ExitPlayer;
+                tracker.OnEnemyEntered -= EnterEnemy;
+                tracker.OnEnemyExited -= ExitEnemy;
+                if (enemy != null) Object.Destroy(enemy);
+                player.SetActive(true);
+                playerBody.position = start;
+                playerController.enabled = true;
+                floor.SetTile(first, null);
+                floor.SetTile(second, null);
+                collider.ProcessTilemapChanges();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MainPrototype_TrapPreviewAndConfirmationFollowPaintedFloor()
         {
             yield return LoadMainPrototype();

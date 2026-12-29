@@ -107,7 +107,6 @@ namespace Castlebound.Tests.UI
             var tracker = CreateCastleRegionTracker();
             tracker.Debug_SetPlayerInsideForTests(true);
             phase.SetPhase(WavePhase.PreWave);
-            panel.SetCastleRegionTracker(tracker);
             panel.TogglePanel();
 
             panel.ShopTabButton.onClick.Invoke();
@@ -131,7 +130,6 @@ namespace Castlebound.Tests.UI
             tracker.Debug_SetPlayerInsideForTests(true);
             phase.SetPhase(WavePhase.PreWave);
             activeInventory.State.AddGold(300);
-            panel.SetCastleRegionTracker(tracker);
             panel.TogglePanel();
             panel.ShopTabButton.onClick.Invoke();
 
@@ -148,7 +146,6 @@ namespace Castlebound.Tests.UI
             var tracker = CreateCastleRegionTracker();
             tracker.Debug_SetPlayerInsideForTests(true);
             phase.SetPhase(WavePhase.PreWave);
-            panel.SetCastleRegionTracker(tracker);
             panel.TogglePanel();
             panel.ShopTabButton.onClick.Invoke();
 
@@ -165,7 +162,6 @@ namespace Castlebound.Tests.UI
             var tracker = CreateCastleRegionTracker();
             tracker.Debug_SetPlayerInsideForTests(true);
             phase.SetPhase(WavePhase.PreWave);
-            panel.SetCastleRegionTracker(tracker);
             panel.TogglePanel();
             panel.ShopTabButton.onClick.Invoke();
 
@@ -180,7 +176,6 @@ namespace Castlebound.Tests.UI
             var tracker = CreateCastleRegionTracker();
             tracker.Debug_SetPlayerInsideForTests(true);
             phase.SetPhase(WavePhase.PreWave);
-            panel.SetCastleRegionTracker(tracker);
             panel.TogglePanel();
             panel.ShopTabButton.onClick.Invoke();
 
@@ -435,6 +430,7 @@ namespace Castlebound.Tests.UI
         private CastleRegionTracker CreateCastleRegionTracker()
         {
             castleRegion = root.AddComponent<CastleRegionTracker>();
+            castleRegion.Debug_ForceInstanceForTests();
             panel.SetCastleRegionTracker(castleRegion);
             return castleRegion;
         }

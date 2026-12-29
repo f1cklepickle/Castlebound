@@ -43,7 +43,7 @@ Project documentation lives in the repository's `Docs/`. Test history belongs in
 
 | Responsibility | Current entry points | Preferred homes and boundaries |
 |---|---|---|
-| Region and gates | `AI/CastleRegionTracker` receives actor contacts from the trigger on `CastleFloorTilemap`. `Castle/BarrierAssemblyBuilder` constructs gates. `Barrier/BarrierHealth` owns physical gate state and invalidates navigation when solidity changes. | `Castle/Region/` owns shared region facts, `Castle/Assembly/` owns layout, `Barrier/` owns individual gate health and upgrades. Navigation consumes geometry changes. |
+| Region and gates | `Castle/Region/CastleRegionTracker` receives actor contacts from the trigger on `CastleFloorTilemap`. `AI/EnemyRegionState` caches membership for enemy consumers. `Castle/BarrierAssemblyBuilder` constructs gates. `Barrier/BarrierHealth` owns physical gate state and invalidates navigation when solidity changes. | `Castle/Region/` owns shared region facts, `Castle/Assembly/` owns layout, `Barrier/` owns individual gate health and upgrades. Navigation consumes geometry changes. |
 | Towers | `Castle/TowerPlot` represents a site. `Tower/TowerBuildController`, `TowerUpgradeController` and `TowerTargetingController` manage tower operations. | Keep site layout with `Castle/`. Group tower construction, upgrades and targeting under `Tower/`. UI requests an action and displays its result. |
 | Placement | In `MainPrototype`, `World/Placement/WorldPlaceablePlacementController` on `BearTrapPlacementPrototype` references the painted floor trigger. `WorldPlaceablePlacementRules` classifies footprint samples and checks the controller's `Castle/CastleOccupancyMap`. The controller checks blockers, creates controls and clears player actions. | `World/Placement/` owns placement eligibility and occupancy leases. Use the shared floor geometry described below. Player input owns action cancellation. `UI/Placement/` owns controls and preview presentation. |
 | Equipment and storage | `Inventory/InventoryState` holds active weapon slots, potions, gold and XP. `BackpackInventoryState` and `CastleInventoryState` hold separate item counts. `BackpackVaultTransfer` coordinates transfers. | Group by `Inventory/Equipment/`, `Inventory/Backpack/`, `Inventory/Vault/` and `Inventory/Pickups/` as needed. Each store validates its own mutations. Transfers must preserve item totals. |
@@ -64,6 +64,14 @@ Project documentation lives in the repository's `Docs/`. Test history belongs in
 
 See the [design brief](ChatGPT/CASTLEBOUND_BRIEF.md) for the combat-damage proposal and the [A1 review](SYSTEM_REVIEW_CHECKLIST.md) for evidence.
 
+### Castle membership and access (A2)
+
+The first registered `CastleRegionTracker` owns actor membership. A duplicate cannot publish contacts or inherit authority. `InstanceChanged` announces the active tracker, or `null` when it is destroyed. The script retains its `Castlebound.Gameplay.AI` namespace. Point containment and placement continue to use the painted floor geometry independently of actor events.
+
+`AI/EnemyRegionState` and `UI/InventoryPanelController` subscribe while enabled and read the current snapshot when binding. Losing the tracker resets both cached enemy and player flags to outside, revokes shop access and clears the inventory menu's location context. A newly registered tracker supplies the next snapshot. Changed membership requests a target refresh. Shop, inventory, tower, combat and navigation code each own their eligibility rules.
+
+When a gate expels an enemy, `BarrierHealth.ResolveActiveOverlaps` asks the tracker to reconcile membership. A real exit refreshes targeting through the enemy adapter. If the enemy had already committed to the broken gate but never entered, the gate requests a refresh directly. A later physics exit cannot repeat the transition.
+
 ### Waves, run state and presentation
 
 | Responsibility | Current entry points | Preferred homes and boundaries |
@@ -82,7 +90,6 @@ See the [design brief](ChatGPT/CASTLEBOUND_BRIEF.md) for the combat-damage propo
 
 ## Known differences to verify
 
-- Region tracking currently lives in `AI/`. A new shop access rule belongs with the shop even though it reads region state. A new region query belongs with the tracker.
 - The `Player/Components/` and `UI/` folders mix responsibilities. Follow the behavior before choosing where to extend it. A layout change should leave purchasing, spawning and input policy untouched.
 - Enemy movement experiments are parked on a separate branch and in local checkpoints. If resumed, check the working diff, each prefab and the live caller. Melee and ranged actors can take different paths. A predictive helper, separation-related name or editor toggle alone does not establish active behavior. Trace command, guard, applied step, measured Rigidbody2D displacement and rendered motion separately.
 
