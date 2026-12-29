@@ -20,7 +20,7 @@ A dependency is something to **check at the point of use**. A tower review can u
 
 - [x] **A1 · Grid, painted tiles and placement surfaces.** Placement and actor tracking now share the painted floor trigger. The 1×1 outside-only trap keeps its grid snapping, blocker and occupancy checks.
 - [x] **A2 · Region membership and access.** The first tracker owns membership. Enabled consumers follow authority changes and each action owns its permissions. See the A2 review below.
-- [ ] **A3 · Gates, tower plots and spawn lanes.** Trace painted markers through `BarrierTilemapLayoutSource`, `BarrierAssemblyBootstrap` and `BarrierAssemblyBuilder`. Match each gate to its side, two plots and three spawn markers. Bootstrap clears generated objects and `EnemySpawnerRunner` reads spawn positions at startup. In a disposable fixture, check what survives rebuilding an unchanged gate with damage, an upgrade and an occupied plot. Record any lost state, orphaned tower or stale lane. Leave removed-site relocation and refunds open for design.
+- [x] **A3 · Gates, tower plots and spawn lanes.** The builder reuses unchanged sites, preserving gate state, tower occupancy and lane geometry. See the A3 review below.
 - [ ] **A4 · Gate damage, repair and upgrades.** Break a gate, attempt repair with an actor in the opening, then repair when clear. Compare health, solidity, overlap handling, enemy target, navigation invalidation and visuals. Check that changing a wall sprite leaves collision intact. Verify upgrade cost and phase separately from repair.
 
 ### A1 review · Where does the castle end?
@@ -51,6 +51,12 @@ A dependency is something to **check at the point of use**. A tower review can u
 **Painted floor.** In `MainPrototype`, the player and a melee goblin crossed two temporary adjacent modules at cells `(12, 4)` and `(15, 4)`. Before and after cleanup, each entered and exited once with no transition at the seam. Player deactivation and enemy destruction cleared membership. Reactivating the player inside restored membership. The fixture positions the production bodies directly and restores the tiles. No contact counting was needed.
 
 **Repair.** Both regressions drive `BarrierHealth.Repair` through physical overlap. Both expelled enemies reacquire the repaired barrier. Only the previously registered enemy produces an exit. Revisit if actor collider layouts, floor geometry or repair displacement change.
+
+### A3 review · What survives a rebuild?
+
+**Refactor ([#319](https://github.com/f1cklepickle/Castlebound/issues/319), base `2b85284`).** The bootstrap cleared generated gates before the builder could match painted site IDs. In the disposable east-gate fixture, tier 1 at 23/30 health reset to tier 0 at 25/25. The tower remained at the anchor with no plot referencing it. Removing the clear lets the builder retain each unchanged gate. Play Mode verifies the damaged upgrade and the same occupied plot after a frame, including rejection of a second build.
+
+**Lanes.** All twelve spawn points matched after an unchanged rebuild. Moving the fixture grid one unit left all twelve startup positions stale. Revisit moved or removed sites, tower relocation, refunds and runtime lane refresh before supporting layout changes during a run.
 
 ## B. Wave timing, rewards and ownership of items
 

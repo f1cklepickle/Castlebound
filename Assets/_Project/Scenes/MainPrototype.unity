@@ -936,7 +936,6 @@ MonoBehaviour:
   barrierPrefab: {fileID: 683792860472063015, guid: dc74549e32466984aa8c05b572869f89, type: 3}
   generatedParent: {fileID: 0}
   rebuildOnAwake: 1
-  clearGeneratedBeforeRebuild: 1
 --- !u!1001 &509989970
 PrefabInstance:
   m_ObjectHideFlags: 0

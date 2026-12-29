@@ -72,6 +72,12 @@ The first registered `CastleRegionTracker` owns actor membership. A duplicate ca
 
 When a gate expels an enemy, `BarrierHealth.ResolveActiveOverlaps` asks the tracker to reconcile membership. A real exit refreshes targeting through the enemy adapter. If the enemy had already committed to the broken gate but never entered, the gate requests a refresh directly. A later physics exit cannot repeat the transition.
 
+### Gate assembly and unchanged sites (A3)
+
+`BarrierTilemapLayoutSource` derives a site ID from the painted cell coordinates and a side from the tile name. `BarrierAssemblyBootstrap` resolves the tilemap, prefab and generated parent, then delegates through `BarrierAssemblyRunner`. `BarrierAssemblyBuilder` alone reconciles the generated children. It matches child names to site IDs, sets `GateIdProvider` and applies the side through `BarrierVisualBinder`.
+
+An unchanged site keeps its gate instance, health, upgrade tier and two `TowerPlot` references. `TowerBuildController` creates the tower separately, so the plot must retain its occupant. `EnemySpawnerRunner.Start` snapshots the three spawn markers per gate. Rebuilding does not refresh those positions.
+
 ### Waves, run state and presentation
 
 | Responsibility | Current entry points | Preferred homes and boundaries |

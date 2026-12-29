@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-29 - fix/castle-unchanged-site-rebuild
+
+### Summary
+- Reproduced gate replacement in EditMode and a tier 1 upgrade resetting to tier 0 in PlayMode on `2b85284`.
+- Removed the bootstrap clear so the builder can reuse gates at unchanged painted sites.
+- Verified all 1,282 EditMode and 185 PlayMode tests passed with no skips.
+
+### New or Updated Tests
+**EditMode**
+- MainPrototypeBarrierAssemblyIntegrationTests — compare painted site IDs, gate instances and spawn lane values across bootstrap rebuilds.
+
+**PlayMode**
+- CastleTilemapRuntimeContractsPlayTests — upgrade and damage a gate, build a tower, then verify health, tier, plot and tower after a rebuild and reject a duplicate build.
+
+### Notes
+- [#319](https://github.com/f1cklepickle/Castlebound/issues/319) covers unchanged sites only. Moved sites, relocation, refunds and runtime lane refresh remain open.
+
 ## 2026-12-28 - refactor/castle-region-membership
 
 ### Summary
