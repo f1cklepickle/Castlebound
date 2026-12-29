@@ -4,6 +4,29 @@
 
 ---
 
+## 2026-12-28 - refactor/castle-region-membership
+
+### Summary
+- Reproduced duplicate contact events in EditMode and six PlayMode failures involving authority, listener lifecycle, cached targets, shop access and repair.
+- Kept the first tracker authoritative, paired subscriptions with enabled lifetimes and separated repair retargeting from membership exits.
+- Verified the player and melee goblin crossed adjacent painted modules without extra transitions before and after the change.
+
+### New or Updated Tests
+**EditMode**
+- CastleRegionTrackerTests — consolidate state and event assertions for both actors, repeated callbacks and late exits after repair.
+- EnemyRegionStateTests — check membership updates and missing-tracker defaults without destroying scene trackers or resetting private static fields.
+- InventoryPanelControllerTests — bind the registered tracker once per fixture.
+
+**PlayMode**
+- EnemyRegionStatePlayTests — check rejected duplicates, disabled listeners, tracker loss and replacement, target refresh and cache retention.
+- InventoryPanelControllerPlayTests — verify shop and deposit access after tracker loss, replacement and panel re-enable.
+- BarrierRepairEnemyRetargetPlayTests — drive both expulsions through gate repair and verify displacement, retargeting and exit counts.
+- CastleTilemapRuntimeContractsPlayTests — cross a painted seam, leave and re-enter, disable and reactivate the player and destroy the enemy.
+
+### Notes
+- Unity 2022.3.62f2 via native MCP on base `b413836` for [#317](https://github.com/f1cklepickle/Castlebound/issues/317). EditMode 1,283/1,283 and PlayMode 184/184 passed with zero skips. No checks blocked.
+- The floor test positions production bodies directly. Device input and autonomous pursuit were outside scope.
+
 ## 2026-12-28 - refactor/placement-painted-floor-boundary
 
 ### Summary

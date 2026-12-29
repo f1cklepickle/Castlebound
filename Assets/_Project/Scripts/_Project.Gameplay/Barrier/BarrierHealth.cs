@@ -220,7 +220,11 @@ public class BarrierHealth : MonoBehaviour, IDamageable
                 bool pushedOutside = BarrierOverlapResolver.ResolveOverlap(barrierCollider, other, false);
                 if (pushedOutside)
                 {
-                    CastleRegionTracker.Instance?.ReconcileEnemyOutsideAfterBarrierRepair(enemy);
+                    // An enemy can commit to a broken gate before touching the floor.
+                    // A real exit already requests a refresh through EnemyRegionState.
+                    var region = CastleRegionTracker.Instance;
+                    if (region != null && !region.ReconcileEnemyOutsideAfterBarrierRepair(enemy))
+                        enemy.RequestTargetRefresh();
                 }
             }
         }

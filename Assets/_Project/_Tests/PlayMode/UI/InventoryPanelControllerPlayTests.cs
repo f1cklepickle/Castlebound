@@ -8,6 +8,7 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
@@ -15,6 +16,65 @@ namespace Castlebound.Tests.UI
 {
     public class InventoryPanelControllerPlayTests
     {
+        [UnitySetUp]
+        public IEnumerator IsolatePanelFromPriorPrototypeTests()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (scene.name == "MainPrototype")
+            {
+                SceneManager.CreateScene("InventoryPanelTests");
+                yield return SceneManager.UnloadSceneAsync(scene);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ShopLosesAccessOnTrackerDestructionAndFollowsReplacement()
+        {
+            var root = new GameObject("InventoryPanelAuthority", typeof(Canvas));
+            try
+            {
+                var region = root.AddComponent<CastleRegionTracker>();
+                var panel = root.AddComponent<InventoryPanelController>();
+                panel.SetPhaseTracker(new WavePhaseTracker());
+                region.Debug_SetPlayerInsideForTests(true);
+                panel.TogglePanel();
+                panel.ShopTabButton.onClick.Invoke();
+                yield return null;
+                AssertTextExists(root, "Castle Shop");
+
+                Object.Destroy(region);
+                yield return null;
+                Assert.IsFalse(panel.IsOpen, "Authority loss must revoke access immediately.");
+                var replacement = root.AddComponent<CastleRegionTracker>();
+                replacement.Debug_SetPlayerInsideForTests(true);
+                panel.TogglePanel();
+                panel.ShopTabButton.onClick.Invoke();
+                yield return null;
+                AssertTextExists(root, "Castle Shop");
+                replacement.Debug_SetPlayerInsideForTests(false);
+                Assert.IsFalse(panel.IsOpen, "The replacement owns subsequent exits.");
+
+                replacement.Debug_SetPlayerInsideForTests(true);
+                panel.TogglePanel();
+                panel.ShopTabButton.onClick.Invoke();
+                Assert.IsTrue(panel.IsOpen);
+                panel.enabled = false;
+                replacement.Debug_SetPlayerInsideForTests(false);
+                Object.DestroyImmediate(replacement);
+                root.AddComponent<CastleRegionTracker>().Debug_SetPlayerInsideForTests(true);
+                Assert.IsTrue(panel.IsOpen, "Disabled panels must not handle exits or authority changes.");
+                panel.enabled = true;
+                panel.TogglePanel();
+                panel.ShopTabButton.onClick.Invoke();
+                yield return null;
+                AssertTextExists(root, "Castle Shop");
+            }
+            finally
+            {
+                Object.Destroy(root);
+            }
+        }
+
         [UnityTest]
         public IEnumerator InventoryPanel_OpensBackpack_AndDoesNotOwnWorldVaultView()
         {
@@ -112,7 +172,6 @@ namespace Castlebound.Tests.UI
                 var panel = root.AddComponent<InventoryPanelController>();
                 panel.SetBackpackSource(backpack);
                 panel.SetCastleInventorySource(vault);
-                panel.SetCastleRegionTracker(castleRegion);
                 panel.SetPhaseTracker(phase);
 
                 castleRegion.Debug_SetPlayerInsideForTests(true);
@@ -125,6 +184,14 @@ namespace Castlebound.Tests.UI
                 trigger.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Right });
                 yield return null;
 
+                Object.Destroy(castleRegion);
+                yield return null;
+                ClickButton(root, "Vault");
+                Assert.AreEqual(2, backpack.State.GetCount("potion_health"), "A stale menu cannot authorize deposits.");
+                Assert.Zero(vault.State.GetCount("potion_health"));
+
+                root.AddComponent<CastleRegionTracker>().Debug_SetPlayerInsideForTests(true);
+                yield return null;
                 ClickButton(root, "Vault");
                 yield return null;
 
@@ -150,7 +217,6 @@ namespace Castlebound.Tests.UI
                 var castleRegion = root.AddComponent<CastleRegionTracker>();
                 var panel = root.AddComponent<InventoryPanelController>();
                 panel.SetPhaseTracker(phase);
-                panel.SetCastleRegionTracker(castleRegion);
 
                 castleRegion.Debug_SetPlayerInsideForTests(true);
 
@@ -191,7 +257,6 @@ namespace Castlebound.Tests.UI
                 panel.SetBackpackSource(backpack);
                 panel.SetActiveInventorySource(activeInventory);
                 panel.SetPhaseTracker(phase);
-                panel.SetCastleRegionTracker(castleRegion);
 
                 castleRegion.Debug_SetPlayerInsideForTests(true);
                 activeInventory.State.AddGold(300);

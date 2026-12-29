@@ -22,15 +22,15 @@
 
 **Keep provisionally.** `TowerUpgradeState` holds per-instance levels and `TowerUpgradeConfig` resolves track tuning. `TowerBuildController.TryBuild` validates the plot and refunds gold on failed occupant assignment. Preserve these outcomes while assessing future costs.
 
-## 3. Castle membership and access | Investigate lifecycle first
+## 3. Castle membership and access | Addressed
 
-**Evidence.** `AI/CastleRegionTracker.Awake` warns that the first instance wins but then assigns the new instance. `AI/EnemyRegionState` subscribes to InstanceReady in both Awake and OnEnable, with one removal on disable. Its binding guard may mask the duplicate subscription. MainPrototype references the tracker. `World/Placement/WorldPlaceablePlacementController` also looks for `CastleRegionDetector` before falling back to a tracker. This does not establish that two detectors run in the scene.
+**Merged A1 ([#315](https://github.com/f1cklepickle/Castlebound/issues/315)).** Placement now checks footprint samples against the same painted floor trigger that supplies actor contacts. The separate polygon and detector lookups are gone.
 
-**First check.** Verify scene references. Exercise duplicate initialization, disable and re-enable, and region registration while the listener is disabled. Check that one active authority supplies consistent state. Treat actor entry and a point-in-region query as distinct operations.
+**Local A2 ([#317](https://github.com/f1cklepickle/Castlebound/issues/317)).** Tests confirmed the first tracker retains authority and disabled listeners stay detached. Losing the tracker clears cached membership and closes an open shop. The enemy adapter and inventory panel resync on replacement or re-enable. Unchanged membership preserves the cached target.
 
-**Acceptance.** The selected authority matches the documented duplicate policy. Disabled listeners stay detached. One real crossing produces one effective transition. Shop access still requires the correct phase and location. Placement checks the proposed footprint. Verify enemy targeting and gate repair consumers without changing pursuit.
+**PlayMode verification.** In `MainPrototype`, the player and a melee goblin each entered and exited once, with no transition at the seam between painted modules. Disabling the player and destroying the goblin cleared membership. Re-enabling the player inside restored it. In both repair tests, the expelled enemy reacquired the barrier. The tracker published an exit only when the enemy had been registered inside.
 
-**Keep provisionally.** `Castle/CastleShopAccessPolicy` is a useful example of feature-specific permissions consuming region facts. Avoid moving all action permissions into the tracker.
+**Revisit if** actor colliders, floor geometry or repair displacement change.
 
 ## Deferred
 
