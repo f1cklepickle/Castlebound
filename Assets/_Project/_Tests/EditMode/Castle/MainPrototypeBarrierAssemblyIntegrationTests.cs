@@ -1,8 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Castlebound.Gameplay.Castle;
+using Castlebound.Gameplay.Spawning;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,54 +16,6 @@ namespace Castlebound.Tests.Castle
         private const string MainPrototypeScenePath = "Assets/_Project/Scenes/MainPrototype.unity";
         private const string GeneratedParentName = "GeneratedBarriers";
         private const string BarrierPrefabPath = "Assets/_Project/Prefabs/Barrier_Gate.prefab";
-
-        [Test]
-        public void MainPrototype_RebuildBarriers_GeneratesFromBarrierTilemap_AndIsIdempotent()
-        {
-            Scene scene = default;
-            GameObject prefab = null;
-
-            try
-            {
-                scene = EditorSceneManager.OpenScene(MainPrototypeScenePath, OpenSceneMode.Additive);
-                Assert.IsTrue(scene.isLoaded, "MainPrototype scene failed to load.");
-
-                var tilemap = FindBarrierMarkerTilemap(scene);
-                Assert.NotNull(tilemap, "Expected a tilemap containing barrier marker tiles in MainPrototype.");
-
-                var source = new BarrierTilemapLayoutSource(tilemap);
-                var slots = source.GetSlots().ToArray();
-                Assert.That(slots.Length, Is.GreaterThan(0), "Expected barrier tilemap to produce at least one barrier slot.");
-
-                var generatedParent = FindOrCreateRoot(scene, GeneratedParentName).transform;
-                ClearChildrenImmediate(generatedParent);
-
-                prefab = PrefabTestUtil.Load(BarrierPrefabPath);
-                BarrierAssemblyBuilder.Rebuild(generatedParent, prefab, slots);
-                Assert.That(generatedParent.childCount, Is.EqualTo(slots.Length), "Expected one generated barrier per slot after first rebuild.");
-
-                BarrierAssemblyBuilder.Rebuild(generatedParent, prefab, slots);
-                Assert.That(generatedParent.childCount, Is.EqualTo(slots.Length), "Expected idempotent rebuild without duplicate generated barriers.");
-
-                var uniqueNames = new HashSet<string>();
-                foreach (Transform child in generatedParent)
-                {
-                    Assert.IsTrue(uniqueNames.Add(child.name), $"Duplicate generated barrier name detected: {child.name}");
-                }
-            }
-            finally
-            {
-                if (prefab != null)
-                {
-                    PrefabTestUtil.Unload(prefab);
-                }
-
-                if (scene.IsValid() && scene.isLoaded)
-                {
-                    EditorSceneManager.CloseScene(scene, true);
-                }
-            }
-        }
 
         [Test]
         public void MainPrototype_RebuildBarriers_GeneratedInstances_MeetRuntimeContract()
@@ -179,7 +131,7 @@ namespace Castlebound.Tests.Castle
         }
 
         [Test]
-        public void MainPrototype_BarrierAssemblyBootstrap_RebuildNow_SpawnsGeneratedBarriers()
+        public void MainPrototype_UnchangedRebuild_ReusesEachPaintedGateAndPreservesLanes()
         {
             Scene scene = default;
             try
@@ -195,9 +147,27 @@ namespace Castlebound.Tests.Castle
 
                 bootstrap.RebuildNow();
 
-                var generatedParent = FindByName<GameObject>(scene, "GeneratedBarriers");
+                var generatedParent = FindByName<GameObject>(scene, GeneratedParentName);
                 Assert.NotNull(generatedParent, "Rebuild should create/find GeneratedBarriers container.");
-                Assert.That(generatedParent.transform.childCount, Is.GreaterThan(0), "Rebuild should spawn barrier prefabs from tile markers.");
+                var slots = new BarrierTilemapLayoutSource(tilemap).GetSlots().ToArray();
+                Assert.That(slots, Is.Not.Empty);
+                var parent = generatedParent.transform;
+                var gates = parent.Cast<Transform>().ToDictionary(gate => gate.name);
+                CollectionAssert.AreEquivalent(slots.Select(slot => slot.Id), gates.Keys);
+                var lanes = parent.GetComponentsInChildren<SpawnPointMarker>()
+                    .Select(marker => marker.ToSpawnPoint()).ToArray();
+                Assert.That(lanes.Length, Is.EqualTo(slots.Length * 3));
+
+                bootstrap.RebuildNow();
+
+                Assert.That(parent.childCount, Is.EqualTo(slots.Length));
+                foreach (var slot in slots)
+                {
+                    Assert.IsTrue(ReferenceEquals(gates[slot.Id], parent.Find(slot.Id)), $"Replaced unchanged gate {slot.Id}.");
+                }
+
+                CollectionAssert.AreEquivalent(lanes, parent.GetComponentsInChildren<SpawnPointMarker>()
+                    .Select(marker => marker.ToSpawnPoint()).ToArray());
             }
             finally
             {

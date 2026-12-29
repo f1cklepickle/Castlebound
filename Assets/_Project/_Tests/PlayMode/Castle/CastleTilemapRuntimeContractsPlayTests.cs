@@ -1,7 +1,10 @@
 using System.Collections;
 using Castlebound.Gameplay.AI;
+using Castlebound.Gameplay.Barrier;
 using Castlebound.Gameplay.Castle;
+using Castlebound.Gameplay.Inventory;
 using Castlebound.Gameplay.Spawning;
+using Castlebound.Gameplay.Tower;
 using Castlebound.Gameplay.World.Placement;
 using NUnit.Framework;
 using UnityEngine;
@@ -254,6 +257,54 @@ namespace Castlebound.Tests.PlayMode.Castle
 
             Assert.IsTrue(barrier.IsBroken, "Barrier should be broken after lethal damage.");
             Assert.IsFalse(collider.enabled, "Barrier collider should disable when barrier is broken.");
+        }
+
+        [UnityTest]
+        public IEnumerator MainPrototype_UnchangedRebuild_PreservesDamagedUpgradeAndOccupiedPlot()
+        {
+            yield return LoadMainPrototype();
+
+            var bootstrap = FindByName<BarrierAssemblyBootstrap>(BarriersTilemapName);
+            var root = FindByName<GameObject>(GeneratedParentName);
+            var builder = FindByName<TowerBuildController>("TowerBuildSystems");
+            Assert.NotNull(bootstrap);
+            Assert.NotNull(root);
+            Assert.NotNull(builder);
+
+            var gate = root.transform.GetChild(0);
+            var id = gate.name;
+            var upgrade = gate.GetComponent<BarrierUpgradeController>();
+            var health = gate.GetComponent<BarrierHealth>();
+            var plot = gate.GetComponent<BarrierTowerPlotCollection>().Plots[0];
+            var phase = new WavePhaseTracker();
+            var inventory = new InventoryState(upgrade.GetUpgradeCost() + builder.Config.BuildCost);
+            upgrade.SetPhaseTracker(phase);
+            upgrade.SetInventory(inventory);
+            builder.SetPhaseTracker(phase);
+            builder.SetInventory(inventory);
+
+            Assert.IsTrue(upgrade.TryUpgrade());
+            health.TakeDamage(1);
+            Assert.IsTrue(health.IsDamaged && !health.IsBroken);
+            var tier = upgrade.GetCurrentTier();
+            var maximum = health.MaxHealth;
+            var remaining = health.CurrentHealth;
+            Assert.AreEqual(TowerBuildResult.Success, builder.TryBuild(plot));
+            var tower = plot.OccupantInstance;
+
+            bootstrap.RebuildNow();
+            yield return null;
+
+            var rebuilt = root.transform.Find(id);
+            Assert.NotNull(rebuilt);
+            Assert.AreEqual(tier, rebuilt.GetComponent<BarrierUpgradeController>().GetCurrentTier(), "Lost gate upgrade.");
+            var rebuiltHealth = rebuilt.GetComponent<BarrierHealth>();
+            Assert.AreEqual(maximum, rebuiltHealth.MaxHealth);
+            Assert.AreEqual(remaining, rebuiltHealth.CurrentHealth);
+            var rebuiltPlot = rebuilt.GetComponent<BarrierTowerPlotCollection>().Plots[0];
+            Assert.AreSame(plot, rebuiltPlot);
+            Assert.IsTrue(tower != null && rebuiltPlot.OccupantInstance == tower);
+            Assert.AreEqual(TowerBuildResult.Occupied, builder.TryBuild(rebuiltPlot));
         }
 
         [UnityTest]

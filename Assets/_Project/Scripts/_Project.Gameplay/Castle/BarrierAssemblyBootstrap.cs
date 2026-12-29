@@ -10,7 +10,6 @@ namespace Castlebound.Gameplay.Castle
         [SerializeField] private GameObject barrierPrefab;
         [SerializeField] private Transform generatedParent;
         [SerializeField] private bool rebuildOnAwake = true;
-        [SerializeField] private bool clearGeneratedBeforeRebuild = true;
 
         private const string GeneratedParentName = "GeneratedBarriers";
 
@@ -37,11 +36,6 @@ namespace Castlebound.Gameplay.Castle
             if (sourceTilemap == null)
             {
                 return;
-            }
-
-            if (clearGeneratedBeforeRebuild)
-            {
-                ClearGeneratedChildren();
             }
 
             var source = new BarrierTilemapLayoutSource(sourceTilemap);
@@ -76,24 +70,6 @@ namespace Castlebound.Gameplay.Castle
             var container = new GameObject(GeneratedParentName);
             SceneManager.MoveGameObjectToScene(container, gameObject.scene);
             generatedParent = container.transform;
-        }
-
-        private void ClearGeneratedChildren()
-        {
-            for (var i = generatedParent.childCount - 1; i >= 0; i--)
-            {
-                var childTransform = generatedParent.GetChild(i);
-                childTransform.SetParent(null, true);
-                var child = childTransform.gameObject;
-                if (Application.isPlaying)
-                {
-                    Destroy(child);
-                }
-                else
-                {
-                    DestroyImmediate(child);
-                }
-            }
         }
 
         private Tilemap ResolveSourceTilemap()
