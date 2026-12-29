@@ -3,20 +3,15 @@ using UnityEngine;
 
 public class PlayerAttackLoop : MonoBehaviour
 {
-    [SerializeField] private float windupDuration = 0.05f;
-    [SerializeField] private float activeDuration = 0.06f;
-    [SerializeField] private float recoveryDuration = 0.09f;
+    // Attack 01 has six equal exposures. Only the fifth can deal damage.
+    private static readonly AttackPhaseProfile Attack01 = new AttackPhaseProfile(4f, 1f, 1f);
 
     private readonly AttackClock attackClock = new AttackClock();
     private int completedSwingCount;
     private int startedSwingCount;
-    private bool hitWindowActiveThisStep;
 
     public bool IsSwingActive => attackClock.IsRunning;
-    public bool IsPresentationActive => attackClock.Phase == AttackClockPhase.Windup
-        || attackClock.Phase == AttackClockPhase.Active;
     public bool IsHitWindowOpen => attackClock.Phase == AttackClockPhase.Active;
-    public bool ShouldKeepHitboxActiveThisStep => hitWindowActiveThisStep;
     public int CompletedSwingCount => completedSwingCount;
     public int StartedSwingCount => startedSwingCount;
     public float CurrentAttackRate => attackClock.CurrentSwing.AttackRate;
@@ -29,8 +24,6 @@ public class PlayerAttackLoop : MonoBehaviour
 
     public void Tick(float deltaTime, float effectiveAttackRate, bool isHeld)
     {
-        hitWindowActiveThisStep = IsHitWindowOpen;
-
         if (!attackClock.IsRunning && isHeld)
             StartSwing(effectiveAttackRate);
 
@@ -38,7 +31,6 @@ public class PlayerAttackLoop : MonoBehaviour
         while (remainingDelta > 0f && attackClock.IsRunning)
         {
             AttackClockStep step = attackClock.Advance(remainingDelta);
-            hitWindowActiveThisStep |= step.ActiveWindowOccurred;
 
             if (!step.SwingCompleted)
                 break;
@@ -57,14 +49,11 @@ public class PlayerAttackLoop : MonoBehaviour
         attackClock.Cancel();
         completedSwingCount = 0;
         startedSwingCount = 0;
-        hitWindowActiveThisStep = false;
     }
 
     private void StartSwing(float effectiveAttackRate)
     {
-        attackClock.Start(
-            effectiveAttackRate,
-            new AttackPhaseProfile(windupDuration, activeDuration, recoveryDuration));
+        attackClock.Start(effectiveAttackRate, Attack01);
         startedSwingCount++;
     }
 

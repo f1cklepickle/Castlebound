@@ -39,6 +39,16 @@ Project documentation lives in the repository's `Docs/`. Test history belongs in
 | Enemy execution and visuals | `AI/EnemyLocomotion` can move immediately or submit to `EnemySeparationCollider` for late application by `EnemySeparationCoordinator`. `EnemyFacing` and `EnemyAnimationPresenter` drive visuals. | `AI/Movement/` resolves ordinary motion, locks, impulses and clearance with one final writer per tick. `AI/Presentation/` consumes motion and combat state. Keep target selection out of both. |
 | Attacks and damage | `Combat/EnemyAttack` uses timing and delivery contracts. `Health` receives damage. `Projectile/ProjectileRuntime` runs launched projectiles. | Keep shared rules in `Combat/`, timing in `Combat/Timing/`, equipment in `Combat/Equipment/`, weapons in `Combat/Weapons/`, effects in `Combat/Feedback/` and flight in `Projectile/`. Damage decisions stay independent of visual feedback. |
 
+### Player melee timing and presentation
+
+`PlayerController.FixedUpdate` passes held input to `Player/Components/PlayerAttackRuntime`. At swing start, `PlayerAttackLoop` captures the resolved attack rate in `Combat/Timing/AttackClock` and the runtime configures `Hitbox` with that swing's damage and weapon geometry. Holding carries unused time into the next swing. Release finishes the current swing. A successful dash clears held fire, cancels the clock and closes the trigger immediately.
+
+Attack 01 uses six equal exposures. The loop's phase weights are 4 windup, 1 active and 1 recovery. Only the current active phase enables the trigger for the upcoming physics simulation. A step that ends in recovery cannot hit a new arrival. At the 20 ms fixed timestep, rates above 8⅓ swings per second can skip a one-frame window. Check this limit when adding faster weapons.
+
+`PlayerAttackAnimationDriver` sends normalized clock progress to the attack state's Motion Time through recovery. The Player Animator uses Animate Physics. `Assets/_Project/Animations/Player/Player_Attack_01.anim` keys the body and `HandSocket` together. `WeaponHand` supplies the equipped sprite and handle offset. Idle restores the prefab defaults. Keep the body sprite and socket's local position and rotation identical to the clip at time zero. The first attack frame and idle share a pose, so use the attack loop to check whether a swing is running.
+
+The Player root `SortingGroup` uses the body's Default layer and order 3 against the world. Inside the group the body stays at 3. `HandSocket/WeaponHandSprite` defaults to 2 and the clip steps it to 4 for frames 2–4, then back to 2 on frame 5.
+
 ### Castle, economy and building
 
 | Responsibility | Current entry points | Preferred homes and boundaries |

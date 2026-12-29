@@ -29,19 +29,10 @@ public sealed class PlayerAttackRuntime
         }
 
         ApplyHitboxState(attackLoop, hitboxObject);
-        ApplyPresentation(
-            baseAttackDamage,
-            baseAttackRate,
-            weaponController,
-            attackLoop,
-            animationDriver,
-            animator);
+        ApplyPresentation(attackLoop, animationDriver, animator);
     }
 
     public void Reset(
-        int baseAttackDamage,
-        float baseAttackRate,
-        PlayerWeaponController weaponController,
         PlayerAttackLoop attackLoop,
         PlayerAttackAnimationDriver animationDriver,
         Animator animator,
@@ -50,13 +41,7 @@ public sealed class PlayerAttackRuntime
         attackLoop?.ResetLoopState();
         configuredSwingCount = 0;
         hitboxObject?.GetComponent<Hitbox>()?.Deactivate();
-        ApplyPresentation(
-            baseAttackDamage,
-            baseAttackRate,
-            weaponController,
-            attackLoop,
-            animationDriver,
-            animator);
+        ApplyPresentation(attackLoop, animationDriver, animator);
     }
 
     private static CombatEquipmentSnapshot CaptureSnapshot(
@@ -106,16 +91,13 @@ public sealed class PlayerAttackRuntime
             return;
 
         var hitbox = hitboxObject.GetComponent<Hitbox>();
-        if (attackLoop != null && attackLoop.ShouldKeepHitboxActiveThisStep)
+        if (attackLoop != null && attackLoop.IsHitWindowOpen)
             hitbox?.Activate();
         else
             hitbox?.Deactivate();
     }
 
     private static void ApplyPresentation(
-        int baseAttackDamage,
-        float baseAttackRate,
-        PlayerWeaponController weaponController,
         PlayerAttackLoop attackLoop,
         PlayerAttackAnimationDriver animationDriver,
         Animator animator)
@@ -123,16 +105,9 @@ public sealed class PlayerAttackRuntime
         if (animationDriver == null)
             return;
 
-        float rate = attackLoop != null && attackLoop.IsSwingActive
-            ? attackLoop.CurrentAttackRate
-            : CaptureSnapshot(baseAttackDamage, baseAttackRate, weaponController).AttackRate;
-        bool isSwingActive = attackLoop != null && attackLoop.IsPresentationActive;
-        float progress = attackLoop != null ? attackLoop.NormalizedSwingProgress : 0f;
         animationDriver.ApplyLoopPresentation(
             animator,
-            isSwingActive,
-            progress,
-            rate,
-            baseAttackRate);
+            attackLoop != null && attackLoop.IsSwingActive,
+            attackLoop != null ? attackLoop.NormalizedSwingProgress : 0f);
     }
 }

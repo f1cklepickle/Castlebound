@@ -4,6 +4,60 @@
 
 ---
 
+## 2026-12-29 - Idle and Attack 01 final pose
+
+### Summary
+- Reproduced the outdated idle sprite expectation in one EditMode and four PlayMode tests.
+- Confirmed that spawn, frame 1 and the return after release rendered identically for both weapons.
+- Passed all 1,287 EditMode and 190 PlayMode tests with no failures or skips.
+
+### New or Updated Tests
+**EditMode**
+- PlayerAttackAnimationSpeedContractsTests — sample the saved clip at zero in an isolated instance and compare the prefab sprite and local HandSocket pose.
+
+**PlayMode**
+- PlayerAttack01PlayTests — check idle after spawn, release and dash cancellation, the matching first pose, and constant group order throughout each swing.
+
+### Notes
+- MainPrototype captures confirmed weapon order 4 only on frames 2–4 and group order 3 beside the gate and goblin. Both weapons hit once on frame 5. A target entering recovery stayed at 30 health.
+
+## 2026-12-29 - Player Attack 01 weapon sorting
+
+### Summary
+- Reproduced the missing Player sorting group and weapon order curve before changing the assets.
+- Verified the weapon draws in front on frames 2–4 and behind on idle, frame 1 and frames 5–6.
+- All 1,287 EditMode and 190 PlayMode tests passed with no skips.
+
+### New or Updated Tests
+**EditMode**
+- PlayerAttackAnimationSpeedContractsTests — check group and renderer defaults, three sorting keys and stepped values.
+
+**PlayMode**
+- PlayerAttack01PlayTests — check both weapons through release and confirm a frame 3 dash restores idle order 2.
+
+### Notes
+- Checked staged overlaps with the north gate and melee goblin in MainPrototype. The saved HandSocket curves are unchanged.
+
+## 2026-12-29 - feat/player-attack-01
+
+### Summary
+- Reproduced a Rusty Dagger hit on a new contact during recovery. The target fell from 30 to 26 health.
+- Synchronized the six Attack 01 poses and HandSocket with the swing clock. Only frame 5 enables the trigger.
+- Verified all 1,285 EditMode and 189 PlayMode tests passed with no skips.
+
+### New or Updated Tests
+**EditMode**
+- PlayerAttackWindowTests — assert frame 5 boundaries at Iron Club and Rusty Dagger rates.
+- PlayerAttackAnimationSpeedContractsTests — verify sprite imports, static prefab pose, Motion Time and six matching clip keys.
+- AnimatorAttackTransitionContractTests — load the relocated controller and check the exit condition.
+- PlayerAttackAnimatorLoopContractsTests — check the moved controller and replacement clip for independent timing or hit events.
+
+**PlayMode**
+- PlayerAttack01PlayTests — verify MainPrototype sprite order, grip and tip contact, damage once per swing, recovery entry at 30 health, release, held swap and dash cancellation.
+
+### Notes
+- [#321](https://github.com/f1cklepickle/Castlebound/issues/321) uses 20 ms physics steps. The two strike windows last 117.0 ms and 61.7 ms. Faster rates above 8⅓ swings per second can skip frame 5.
+
 ## 2026-12-29 - fix/castle-unchanged-site-rebuild
 
 ### Summary

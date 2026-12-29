@@ -373,9 +373,6 @@ public class PlayerController : MonoBehaviour
 
         fireInputController?.ClearHeldFire();
         attackRuntime.Reset(
-            baseAttackDamage,
-            baseAttackRate,
-            playerWeaponController,
             attackLoop,
             attackAnimationDriver,
             animator,

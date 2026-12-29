@@ -6,7 +6,7 @@ namespace Castlebound.Tests.Player
     public class PlayerAttackAnimatorLoopContractsTests
     {
         private const string PlayerAnimatorControllerPath =
-            "Assets/_Project/Art/Knight_Assets/Player.controller";
+            "Assets/_Project/Animations/Player/Player.controller";
 
         [Test]
         public void PlayerAnimator_DefinesAttackLoopActiveBoolParameter()
@@ -41,7 +41,7 @@ namespace Castlebound.Tests.Player
         [Test]
         public void AttackClip_DoesNotOwnHitboxEvents()
         {
-            var source = File.ReadAllText("Assets/_Project/Art/Knight_Assets/Knight_Attack.anim");
+            var source = File.ReadAllText("Assets/_Project/Animations/Player/Player_Attack_01.anim");
 
             StringAssert.DoesNotContain("functionName: EnableHitbox", source,
                 "Hitbox window should be owned by PlayerAttackLoop, not animation events.");
