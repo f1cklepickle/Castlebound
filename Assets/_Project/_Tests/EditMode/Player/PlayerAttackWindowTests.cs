@@ -21,6 +21,23 @@ namespace Castlebound.Tests.Player
             Object.DestroyImmediate(root);
         }
 
+        [TestCase(1.425f)]
+        [TestCase(2.7f)]
+        public void Attack01_OnlyFifthOfSixFramesIsActive(float rate)
+        {
+            float frame = 1f / rate / 6f;
+            loop.Tick(0f, rate, true);
+            Assert.That(loop.CurrentWindupDuration, Is.EqualTo(4 * frame).Within(1e-6f));
+            Assert.That(loop.CurrentActiveDuration, Is.EqualTo(frame).Within(1e-6f));
+            loop.Tick(4 * frame - 0.001f, rate, false);
+            Assert.IsFalse(loop.IsHitWindowOpen);
+            loop.Tick(0.001f, rate, false);
+            Assert.IsTrue(loop.IsHitWindowOpen);
+            loop.Tick(frame, rate, false);
+            Assert.IsFalse(loop.IsHitWindowOpen);
+            Assert.IsTrue(loop.IsSwingActive);
+        }
+
         [Test]
         public void HitWindow_OpensDuringActivePhase()
         {

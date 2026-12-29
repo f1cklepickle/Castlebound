@@ -12,7 +12,7 @@ namespace Castlebound.Tests.Player
         public void PlayerAttackTransition_UsesLoopActiveConditionWithShortBlend()
         {
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(
-                "Assets/_Project/Art/Knight_Assets/Player.controller");
+                "Assets/_Project/Animations/Player/Player.controller");
 
             Assert.IsNotNull(controller, "Player animator controller asset was not found.");
 
