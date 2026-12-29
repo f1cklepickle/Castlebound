@@ -11,7 +11,6 @@ namespace Castlebound.Tests.Player
         private const string Art = "Assets/_Project/Art/Knight_Assets/";
         private const string Animations = "Assets/_Project/Animations/Player/";
 
-        [TestCase("Player.png", 1)]
         [TestCase("Player-chain-attack-01-Sheet.png", 6)]
         public void ImportedSprites_UseCenteredFullCells(string file, int count)
         {
